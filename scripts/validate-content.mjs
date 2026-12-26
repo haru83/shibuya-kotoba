@@ -12582,6 +12582,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 639 diary share token map guard checked');
 }
 
+// Cycle 640: comment/answer list load sequence guard -- only
+// the latest open generation applies; a load-more from a
+// previous open must not merge into the new state.
+{
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  for (const [src, file, fn, boxKey] of [
+    [board, 'board.js', 'answerLoadDecision', '_answerLoadSeq'],
+    [feed, 'diary-feed.js', 'commentLoadDecision', '_commentLoadSeq']
+  ]) {
+    for (const token of [
+      `function ${fn}(requestSeq, currentSeq)`,
+      `var seq = box.${boxKey} = (box.${boxKey} || 0) + 1;`,
+      'var seq = state.seq;'
+    ]) {
+      if (!src.includes(token)) fatal.push(`${file}: cycle 640 guard missing: ${token}`);
+    }
+    const gated = (src.match(new RegExp(fn + '\\(seq, box\\.' + boxKey + "\\) !== 'apply'", 'g')) || []).length;
+    if (gated !== 4) fatal.push(`${file}: cycle 640 gated landings ${gated} !== 4`);
+  }
+  console.log('cycle 640 comment/answer load seq guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

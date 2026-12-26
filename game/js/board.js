@@ -1071,12 +1071,23 @@
   // page 1 — which hid answers past the old 100 cap, reset the
   // count to the loaded length, and (via renderBoard on accept)
   // closed the very list being read.
+  // Cycle 640: per-box load generation. Closing and reopening
+  // the answer list queues a second loadAnswers; without a
+  // sequence guard the older response could land last and
+  // overwrite the fresh list (and a load-more still in flight
+  // from the previous open would merge its stale page into the
+  // new state and clobber its cursor).
+  function answerLoadDecision(requestSeq, currentSeq) {
+    return requestSeq === currentSeq ? 'apply' : 'drop-stale';
+  }
   function loadAnswers(post, box, answerBtn) {
+    var seq = box._answerLoadSeq = (box._answerLoadSeq || 0) + 1;
     box.textContent = '';
     box.appendChild(el('div', 'quest-empty-row social-note', '답변을 불러오는 중이에요…'));
     ensureClient().then(function (client) {
       return client.fetchAnswers(post.id);
     }).then(function (res) {
+      if (answerLoadDecision(seq, box._answerLoadSeq) !== 'apply') return;
       if (!res.ok) {
         box.textContent = '';
         box.appendChild(el('div', 'quest-empty-row social-note',
@@ -1087,6 +1098,7 @@
       }
       var restoredDraft = loadAnswerDraft(post.id);
       var state = {
+        seq: seq,
         answers: res.answers, hasMore: !!res.hasMore,
         nextCursor: res.nextCursor || null, loadingMore: false,
         draft: restoredDraft, draftRestored: !!restoredDraft
@@ -1097,6 +1109,7 @@
       answerBtn.textContent = '💬 답변 ' + post.answerCount;
       renderAnswers(post, box, answerBtn, state);
     }).catch(function () {
+      if (answerLoadDecision(seq, box._answerLoadSeq) !== 'apply') return;
       box.textContent = '';
       box.appendChild(el('div', 'quest-empty-row social-note', '답변을 불러오지 못했어요.'));
     });
@@ -1125,9 +1138,11 @@
         if (state.loadingMore || !state.nextCursor) return;
         state.loadingMore = true;
         renderAnswers(post, box, answerBtn, state);
+        var seq = state.seq;
         ensureClient().then(function (client) {
           return client.fetchAnswers(post.id, state.nextCursor);
         }).then(function (res) {
+          if (answerLoadDecision(seq, box._answerLoadSeq) !== 'apply') return;
           state.loadingMore = false;
           if (!res.ok) { reasonToast(res.reason); renderAnswers(post, box, answerBtn, state); return; }
           state.answers = helpers.mergePageAsc(state.answers, res.answers);
@@ -1137,6 +1152,7 @@
           answerBtn.textContent = '💬 답변 ' + post.answerCount;
           renderAnswers(post, box, answerBtn, state);
         }).catch(function () {
+          if (answerLoadDecision(seq, box._answerLoadSeq) !== 'apply') return;
           state.loadingMore = false;
           reasonToast('error');
           renderAnswers(post, box, answerBtn, state);

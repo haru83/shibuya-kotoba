@@ -1301,12 +1301,23 @@
   // just-posted own comment and deletes all update in place
   // instead of reloading page 1 (which hid everything past the
   // old 100 cap and reset the count to the loaded length).
+  // Cycle 640: per-box load generation (board.js parity).
+  // Closing and reopening the comment list queues a second
+  // loadComments; without a sequence guard the older response
+  // could land last and overwrite the fresh list, and a
+  // load-more still in flight from the previous open would
+  // merge its stale page into the new state.
+  function commentLoadDecision(requestSeq, currentSeq) {
+    return requestSeq === currentSeq ? 'apply' : 'drop-stale';
+  }
   function loadComments(diary, box, commentBtn) {
+    var seq = box._commentLoadSeq = (box._commentLoadSeq || 0) + 1;
     box.textContent = '';
     box.appendChild(el('div', 'quest-empty-row social-note', '댓글을 불러오는 중이에요…'));
     ensureClient().then(function (client) {
       return client.fetchComments(diary.id);
     }).then(function (res) {
+      if (commentLoadDecision(seq, box._commentLoadSeq) !== 'apply') return;
       if (!res.ok) {
         box.textContent = '';
         box.appendChild(el('div', 'quest-empty-row social-note',
@@ -1317,6 +1328,7 @@
       }
       var restoredDraft = loadCommentDraft(diary.id);
       var state = {
+        seq: seq,
         comments: res.comments, hasMore: !!res.hasMore,
         nextCursor: res.nextCursor || null, loadingMore: false,
         draft: restoredDraft, draftRestored: !!restoredDraft
@@ -1329,6 +1341,7 @@
       commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
       renderComments(diary, box, commentBtn, state);
     }).catch(function () {
+      if (commentLoadDecision(seq, box._commentLoadSeq) !== 'apply') return;
       box.textContent = '';
       box.appendChild(el('div', 'quest-empty-row social-note', '댓글을 불러오지 못했어요.'));
     });
@@ -1353,9 +1366,11 @@
         if (state.loadingMore || !state.nextCursor) return;
         state.loadingMore = true;
         renderComments(diary, box, commentBtn, state);
+        var seq = state.seq;
         ensureClient().then(function (client) {
           return client.fetchComments(diary.id, state.nextCursor);
         }).then(function (res) {
+          if (commentLoadDecision(seq, box._commentLoadSeq) !== 'apply') return;
           state.loadingMore = false;
           if (!res.ok) { reasonToast(res.reason); renderComments(diary, box, commentBtn, state); return; }
           state.comments = dfMergePageAsc(state.comments, res.comments);
@@ -1365,6 +1380,7 @@
           commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
           renderComments(diary, box, commentBtn, state);
         }).catch(function () {
+          if (commentLoadDecision(seq, box._commentLoadSeq) !== 'apply') return;
           state.loadingMore = false;
           reasonToast('error');
           renderComments(diary, box, commentBtn, state);
