@@ -14257,6 +14257,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 727 hub action ghost guard checked');
 }
 
+// Cycle 728: the full-map dialog must ghost-guard every action
+// that closes it and moves the player or sets GPS (shop enter /
+// door teleport, NPC go, stamp/shop/row GPS), not only hub
+// teleports (727).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const map = ui.slice(ui.indexOf('function openFullMapModal'),
+    ui.indexOf('// Cycle 181'));
+  if (!map.includes('const mapGuard = (b) => bindQuizOptionGhostGuard(b, mapRenderedAt); // cycle 728'))
+    fatal.push('study-ui.js: cycle 728 map guard helper missing');
+  for (const sel of ['#btn-map-shop-gps', '#btn-map-shop-enter',
+    '#btn-map-sel-gps', '#btn-map-sel-go',
+    '.btn-stamp-gps, .btn-stamp-forest', '.btn-shop-gps',
+    '.btn-shop-door', '.btn-shop-enter', '.btn-row-gps',
+    '.btn-row-go']) {
+    const at = map.lastIndexOf(sel);
+    if (at < 0 || !map.slice(at, at + 700).includes('return; // cycle 728'))
+      fatal.push(`study-ui.js: cycle 728 map action unguarded: ${sel}`);
+  }
+  console.log('cycle 728 map action ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

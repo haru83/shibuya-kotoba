@@ -1560,6 +1560,16 @@
     };
 
     function render() {
+      // Cycle 728: every map render replaces the whole dialog body
+      // (filter chip, canvas selection, search), yet the travel /
+      // enter / GPS buttons that close the dialog and move the
+      // player had no ghost-click guard -- a filter/canvas/row
+      // double-tap echo could teleport into a shop or to an NPC
+      // the player never chose (hub 727 parity). Guard them all
+      // against the render timestamp; chips, canvas, search and
+      // row folds stay instant (723 precedent).
+      const mapRenderedAt = performance.now(); // cycle 728
+      const mapGuard = (b) => bindQuizOptionGhostGuard(b, mapRenderedAt); // cycle 728
       const player = window.KotobaGame ? window.KotobaGame.getState().player : { x: 0, z: 0 };
       const allNpcs = npcsApi.getAll();
       const allShops = npcsApi.getShops ? npcsApi.getShops() : [];
@@ -1807,21 +1817,33 @@
       });
 
       if (selectedShop) {
-        mapDialogBody.querySelector('#btn-map-shop-gps').addEventListener('click', () => {
+        const shopGpsBtn = mapDialogBody.querySelector('#btn-map-shop-gps');
+        const shopGpsGuard = mapGuard(shopGpsBtn); // cycle 728
+        shopGpsBtn.addEventListener('click', (e) => {
+          if (!shopGpsGuard(e)) return; // cycle 728
           window.KotobaGame.setGpsShop(selectedShop);
           mapDialog.close();
         });
-        mapDialogBody.querySelector('#btn-map-shop-enter').addEventListener('click', () => {
+        const shopEnterBtn = mapDialogBody.querySelector('#btn-map-shop-enter');
+        const shopEnterGuard = mapGuard(shopEnterBtn); // cycle 728
+        shopEnterBtn.addEventListener('click', (e) => {
+          if (!shopEnterGuard(e)) return; // cycle 728
           const target = selectedShop;
           mapDialog.close();
           window.KotobaGame.enterShop(target);
         });
       } else if (selectedNpc) {
-        mapDialogBody.querySelector('#btn-map-sel-gps').addEventListener('click', () => {
+        const selGpsBtn = mapDialogBody.querySelector('#btn-map-sel-gps');
+        const selGpsGuard = mapGuard(selGpsBtn); // cycle 728
+        selGpsBtn.addEventListener('click', (e) => {
+          if (!selGpsGuard(e)) return; // cycle 728
           window.KotobaGame.setGpsTarget(selectedNpc);
           mapDialog.close();
         });
-        mapDialogBody.querySelector('#btn-map-sel-go').addEventListener('click', () => {
+        const selGoBtn = mapDialogBody.querySelector('#btn-map-sel-go');
+        const selGoGuard = mapGuard(selGoBtn); // cycle 728
+        selGoBtn.addEventListener('click', (e) => {
+          if (!selGoGuard(e)) return; // cycle 728
           const target = selectedNpc;
           mapDialog.close();
           window.KotobaGame.teleportToNpc(target, true);
@@ -1851,7 +1873,9 @@
       });
 
       mapDialogBody.querySelectorAll('.btn-stamp-gps, .btn-stamp-forest').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = mapGuard(b); // cycle 728
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 728
           if (window.KotobaGame && window.KotobaGame.setGpsStamp
             && window.KotobaGame.setGpsStamp(b.dataset.sid)) {
             mapDialog.close();
@@ -1860,28 +1884,36 @@
       });
 
       mapDialogBody.querySelectorAll('.btn-shop-gps').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = mapGuard(b); // cycle 728
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 728
           const s = allShops.find((x) => x.id === b.dataset.sid);
           if (s) { window.KotobaGame.setGpsShop(s); mapDialog.close(); }
         });
       });
 
       mapDialogBody.querySelectorAll('.btn-shop-door').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = mapGuard(b); // cycle 728
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 728
           const s = allShops.find((x) => x.id === b.dataset.sid);
           if (s) { mapDialog.close(); window.KotobaGame.teleportToShopDoor(s); }
         });
       });
 
       mapDialogBody.querySelectorAll('.btn-shop-enter').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = mapGuard(b); // cycle 728
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 728
           const s = allShops.find((x) => x.id === b.dataset.sid);
           if (s) { mapDialog.close(); window.KotobaGame.enterShop(s); }
         });
       });
 
       mapDialogBody.querySelectorAll('.btn-row-gps').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = mapGuard(b); // cycle 728
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 728
           const npc = allNpcs.find((x) => x.id === b.dataset.nid);
           if (npc) {
             window.KotobaGame.setGpsTarget(npc);
@@ -1891,7 +1923,9 @@
       });
 
       mapDialogBody.querySelectorAll('.btn-row-go').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = mapGuard(b); // cycle 728
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 728
           const npc = allNpcs.find((x) => x.id === b.dataset.nid);
           if (npc) {
             mapDialog.close();
