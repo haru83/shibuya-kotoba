@@ -1,3 +1,6 @@
+// Cycle 721: per-scope chat draft autosave -- a half-typed line
+// died on reload, and switching near/all kept the same text in
+// the box, so a nearby-only line could go to everyone.
 // Cycle 200: chat scroll pin — reading history is never yanked to
 // the bottom by an incoming message; a jump pill counts held lines.
 // Cycle 196: block hides the player entirely — avatar, join toast,
@@ -636,6 +639,46 @@
     if (list.length > 50) list = list.slice(-50);
     return { reports: list, added: true };
   }
+  // Cycle 721: per-scope chat drafts. The input was memory-only:
+  // a reload/crash ate a half-typed line, and switching the
+  // near/all scope kept the same text in the box, so a line meant
+  // for nearby players could be sent to everyone (or the reverse)
+  // with one tap. Each scope keeps its own draft, autosaved
+  // device-local like the diary/board/ema/custom-word drafts
+  // (233/234/717/720) but with a 24h TTL -- chat is ephemeral, so
+  // an unsent line must not linger on the device for a week.
+  // Sending clears only that scope's draft; a quick-chat chip
+  // never touches the typed draft.
+  var MP_CHAT_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+  function mpChatDraftField(value) {
+    return typeof value === 'string'
+      ? value.slice(0, mpMaxLengthUnits(MP_CHAT_MAX)) : '';
+  }
+  function mpChatDraftRecord(drafts, nowMs) {
+    if (!isFinite(nowMs)) return null;
+    var d = drafts && typeof drafts === 'object' ? drafts : {};
+    var rec = { near: mpChatDraftField(d.near),
+      all: mpChatDraftField(d.all), at: nowMs };
+    if (!rec.near.trim() && !rec.all.trim()) return null;
+    return rec;
+  }
+  function mpChatDraftDecision(raw, nowMs) {
+    if (!raw) return { action: 'none', drafts: { near: '', all: '' } };
+    var rec = null;
+    try { rec = JSON.parse(raw); } catch (e) {
+      return { action: 'discard', drafts: { near: '', all: '' } };
+    }
+    if (!rec || typeof rec !== 'object' || !isFinite(rec.at)
+        || !isFinite(nowMs)
+        || nowMs - rec.at > MP_CHAT_DRAFT_TTL_MS
+        || rec.at - nowMs > MP_CHAT_DRAFT_TTL_MS) {
+      return { action: 'discard', drafts: { near: '', all: '' } };
+    }
+    var clean = mpChatDraftRecord(rec, rec.at);
+    if (!clean) return { action: 'discard', drafts: { near: '', all: '' } };
+    return { action: 'restore',
+      drafts: { near: clean.near, all: clean.all } };
+  }
   var MpCore = {
     PALETTE: MP_PALETTE, hash: mpHash, colorForId: mpColorForId,
     randomNickname: mpRandomNickname, sanitizeNickname: mpSanitizeNickname,
@@ -655,7 +698,10 @@
     now: mpNow, resyncAction: mpResyncAction,
     CHAT_PIN_PX: MP_CHAT_PIN_PX, chatIsPinned: mpChatIsPinned,
     chatScrollAction: mpChatScrollAction,
-    reportKey: mpReportKey, addReport: mpAddReport
+    reportKey: mpReportKey, addReport: mpAddReport,
+    CHAT_DRAFT_TTL_MS: MP_CHAT_DRAFT_TTL_MS,
+    chatDraftRecord: mpChatDraftRecord,
+    chatDraftDecision: mpChatDraftDecision
   };
   /*MP-CORE-END*/
 
@@ -672,6 +718,7 @@
   var ID_KEY = 'kotoba_mp_id';
   var BLOCKED_KEY = 'kotoba_mp_blocked_v1';
   var REPORTS_KEY = 'kotoba_mp_reports_v1';
+  var CHAT_DRAFT_KEY = 'kotoba_chat_draft_v1'; // cycle 721 per-scope drafts
 
   function loadSettings() {
     try {
@@ -757,6 +804,30 @@
   var chatPinned = true; // reader is at/near the bottom
   var chatPendingNew = 0; // lines held below while reading history
   var chatInput = null, chatScopeBtns = {};
+  // Cycle 721: restore per-scope drafts (24h TTL, device-local,
+  // excluded from the save export like the other compose drafts).
+  function loadChatDrafts() {
+    var raw = null;
+    try { raw = localStorage.getItem(CHAT_DRAFT_KEY); } catch (e) {}
+    var decision = mpChatDraftDecision(raw, Date.now());
+    if (decision.action === 'discard') {
+      try { localStorage.removeItem(CHAT_DRAFT_KEY); } catch (e) {}
+    }
+    return decision.drafts;
+  }
+  var chatDrafts = loadChatDrafts();
+  function saveChatDrafts() {
+    try {
+      var rec = mpChatDraftRecord(chatDrafts, Date.now());
+      if (rec) localStorage.setItem(CHAT_DRAFT_KEY, JSON.stringify(rec));
+      else localStorage.removeItem(CHAT_DRAFT_KEY);
+    } catch (e) { /* private mode / quota: draft is best-effort */ }
+  }
+  function syncChatDraftFromInput() {
+    if (!chatInput) return;
+    chatDrafts[chatScope] = chatInput.value;
+    saveChatDrafts(); // cycle 721: autosave on every edit
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -917,6 +988,9 @@
       chatInput.setAttribute('aria-label', '채팅 메시지');
       chatInput.setAttribute('enterkeyhint', 'send');
       chatInput.setAttribute('autocomplete', 'off');
+      chatInput.value = chatDrafts[chatScope] || ''; // cycle 721: restored draft
+      chatInput.addEventListener('input', syncChatDraftFromInput);
+      chatInput.addEventListener('compositionend', syncChatDraftFromInput);
       chatInput.addEventListener('keydown', function (e) {
         e.stopPropagation();
         if (window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') {
@@ -938,7 +1012,13 @@
     }
   }
   function setChatScope(scope) {
+    // Cycle 721: park the outgoing scope's text and restore the
+    // incoming scope's own draft, so a nearby-only line can never
+    // ride along into the all-scope box (or the reverse).
+    if (chatInput) chatDrafts[chatScope] = chatInput.value;
     chatScope = scope === 'all' ? 'all' : 'near';
+    if (chatInput) chatInput.value = chatDrafts[chatScope] || '';
+    saveChatDrafts(); // cycle 721: scope switch keeps both drafts
     Object.keys(chatScopeBtns).forEach(function (key) {
       var b = chatScopeBtns[key];
       b.classList.toggle('active', key === chatScope);
@@ -1168,7 +1248,11 @@
       if (res.reason === 'rate') toast('너무 빨리 보내고 있어요. 잠시만 기다려 주세요.');
       return;
     }
-    if (chatInput && chatInput.value === rawText) chatInput.value = '';
+    if (chatInput && chatInput.value === rawText) {
+      chatInput.value = '';
+      chatDrafts[res.msg.scope] = '';
+      saveChatDrafts(); // cycle 721: sent draft is spent
+    }
     appendChatLog(res.msg, true);
     if (res.msg.scope === 'near') showOwnBubble(res.msg.text);
   }

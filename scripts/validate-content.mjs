@@ -12362,7 +12362,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game.js: cycle 627 ema nickname shape validation missing');
   const deviceLocal = new Set([
     'kotoba_board_answer_drafts_v1', 'kotoba_board_draft_v1',
-    'kotoba_custom_word_draft_v1',
+    'kotoba_chat_draft_v1', 'kotoba_custom_word_draft_v1',
     'kotoba_diary_comment_drafts_v1', 'kotoba_diary_draft_v1',
     'kotoba_ema_draft_v1', 'kotoba_ema_rate_v1', 'kotoba_last_export_v1',
     'kotoba_mp_reports_v1', 'kotoba_pre_import_v1',
@@ -14092,6 +14092,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (autosaves !== 2)
     fatal.push(`study-ui.js: cycle 720 autosave sites ${autosaves} !== 2`);
   console.log('cycle 720 custom word draft preserve checked');
+}
+
+
+// Cycle 721: chat drafts must autosave per scope (near/all) -- a
+// reload must not eat a half-typed line, and a scope switch must
+// park/restore each scope's own text so a nearby-only line cannot
+// be sent to everyone; sending clears only that scope's draft.
+{
+  const mp = readFileSync(join(root, 'game/js/multiplayer.js'), 'utf8');
+  for (const wiring of ["var CHAT_DRAFT_KEY = 'kotoba_chat_draft_v1';",
+    'function mpChatDraftRecord(drafts, nowMs)',
+    'function mpChatDraftDecision(raw, nowMs)',
+    'var chatDrafts = loadChatDrafts();',
+    "chatInput.value = chatDrafts[chatScope] || ''; // cycle 721: restored draft",
+    "chatInput.addEventListener('input', syncChatDraftFromInput);",
+    "chatInput.addEventListener('compositionend', syncChatDraftFromInput);",
+    'if (chatInput) chatDrafts[chatScope] = chatInput.value;',
+    "if (chatInput) chatInput.value = chatDrafts[chatScope] || '';",
+    'saveChatDrafts(); // cycle 721: scope switch keeps both drafts',
+    'saveChatDrafts(); // cycle 721: sent draft is spent',
+    'saveChatDrafts(); // cycle 721: autosave on every edit'])
+    if (!mp.includes(wiring))
+      fatal.push(`multiplayer.js: cycle 721 chat draft wiring missing: ${wiring}`);
+  console.log('cycle 721 chat draft preserve checked');
 }
 
 if (warn.length) {
