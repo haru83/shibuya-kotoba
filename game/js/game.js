@@ -11991,7 +11991,13 @@
     // Cycle 15: inventory lives in lazy rpg; not-loaded retries after
     // load instead of falsely reporting "no onigiri".
     if (state.hp >= state.maxHp && state.sp >= state.maxSp) {
-      showToast('HP와 SP가 이미 가득해요.');
+      // Cycle 596 (user feedback): pressing the snack button in
+      // front of the dog only said HP/SP are full and nothing
+      // happened. Pet feeding has nothing to do with the player's
+      // gauges, so a full-gauge snack press feeds the pet instead
+      // (bond + ATK buff); the onigiri heal path is unchanged when
+      // either gauge has room.
+      triggerPetFeed();
       return;
     }
     if (ensureRpgThen(eatSnack)) return;

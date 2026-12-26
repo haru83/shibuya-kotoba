@@ -11909,6 +11909,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 595 delivery quiz dialog ownership checked');
 }
 
+// Cycle 596: snack button at full HP/SP feeds the pet instead of
+// only toasting "already full" (user feedback) -- pet feeding is
+// independent of the player's gauges.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const seg = game.slice(game.indexOf('function eatSnack()'), game.indexOf('function getOwnedHealingList()'));
+  if (!seg.includes('triggerPetFeed();')) fatal.push('game.js: cycle 596 full-gauge snack pet feed missing');
+  if (seg.includes("showToast('HP와 SP가 이미 가득해요.');")) fatal.push('game.js: cycle 596 snack full-gauge toast must not block pet feed');
+  console.log('cycle 596 snack pet feed checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

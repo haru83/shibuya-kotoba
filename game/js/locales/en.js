@@ -5095,6 +5095,7 @@ window.KotobaLocales.en = {
 "주말에 일주일 분량 장보기를 합니다.": "On weekends, I shop for a week's worth of groceries.",
 "주먹밥": "Onigiri",
 "주먹밥 간식 (체력/기력 회복)": "Onigiri Snack (HP/SP recovery)",
+"간식 (체력/기력 회복 · 가득하면 왕왕이에게 급여)": "Snack (HP/SP recovery · feeds Wangwang when full)",
 "주먹밥, 삼각김밥": "Onigiri / rice ball",
 "주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥": "Ate an onigiri. HP +45 · SP +60 (Onigiri left:",
 "주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥 ${left}개)": "You ate an onigiri. HP +45 · SP +60 (${left} onigiri left)",
