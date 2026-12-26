@@ -2354,6 +2354,17 @@
   }
 
   // --- PROGRESS RECORDERS ---
+  // Cycle 650: arena/world mojibake (e1-e4) are not dex monsters and
+  // their HUNT progress already comes from awardReward questType, so
+  // recordKill would double-count HUNT and pollute mobDex. But the
+  // kills never reached stats.totalKills, so the 모지바케 토벌
+  // achievement ignored every arena bout. Stats-only recorder.
+  function recordWorldKill() {
+    state.stats.totalKills = (state.stats.totalKills || 0) + 1;
+    save();
+    return state.stats.totalKills;
+  }
+
   function recordKill(mobId, mobDefOverride) {
     state.stats.totalKills = (state.stats.totalKills || 0) + 1;
     // Cycle 33: kills feed the daily HUNT quest + weekly combat leg.
@@ -3058,6 +3069,7 @@
     acceptQuest,
     completeQuest,
     recordKill,
+    recordWorldKill,
     getMobDex,
     seedMobDexFromDeck,
     recordGather,

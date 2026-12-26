@@ -2286,6 +2286,17 @@
       advanceOnboarding('kill');
       return { onboarding: true };
     }
+    // Cycle 650: arena kills count toward stats.totalKills (토벌
+    // achievement) without recordKill's HUNT/dex side effects.
+    if (window.KotobaRpg && window.KotobaRpg.recordWorldKill) {
+      window.KotobaRpg.recordWorldKill();
+    } else if (window.KotobaLazy) {
+      window.KotobaLazy.load('rpg').then(() => {
+        if (window.KotobaRpg && window.KotobaRpg.recordWorldKill) {
+          window.KotobaRpg.recordWorldKill();
+        }
+      }).catch(() => {});
+    }
     const full = !Study || !Study.claimRewardSlot
       || Study.claimRewardSlot('arena', Study.ARENA_FULL_REWARD_PER_DAY || 4);
     // Cycle 617: arena decay (+3 XP/kill) was uncapped; bounded

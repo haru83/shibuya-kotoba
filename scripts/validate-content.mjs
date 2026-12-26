@@ -12840,6 +12840,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 649 lazy consumable single-flight guard checked');
 }
 
+// Cycle 650: arena/world kills must reach stats.totalKills (토벌
+// achievement) via the stats-only recorder -- not recordKill,
+// which would double-count HUNT and pollute mobDex with e1-e4.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  for (const token of [
+    'function recordWorldKill()',
+    '    recordWorldKill,\n',
+  ]) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 650 guard missing: ${token}`);
+  }
+  if (!game.includes('window.KotobaRpg.recordWorldKill()')) {
+    fatal.push('game.js: cycle 650 arena kill stats call missing');
+  }
+  console.log('cycle 650 arena kill stats guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
