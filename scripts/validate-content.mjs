@@ -12276,6 +12276,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 622 chest/shrine/room decay guard checked');
 }
 
+// Cycle 624: space-form parenthetical readings (片道 (かたみち))
+// convert to ruby on all three render paths, not doubled.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  if (!engine.includes(String.raw`]*?)\s*[(（]([ぁ-んァ-ヶー]+)[)）]/;`))
+    fatal.push('study-engine.js: cycle 624 space paren reading missing');
+  if (!game.includes(String.raw`]*?)\s*[(（]([ぁ-んァ-ヶー]+)[)）]/g`))
+    fatal.push('game.js: cycle 624 toast space paren reading missing');
+  if (!ui.includes(String.raw`]+)\s*\(([ぁ-んァ-ヶー]+)\)/g`))
+    fatal.push('study-ui.js: cycle 624 prompt space paren reading missing');
+  console.log('cycle 624 space paren reading ruby guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

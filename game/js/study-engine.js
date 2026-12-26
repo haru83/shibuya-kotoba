@@ -1192,7 +1192,10 @@
     // Cycle 489 (user feedback): authored parenthetical readings
     // (自動販売機(じどうはんばいき), 往復(おうふく)) render as yomigana
     // ruby on the word, never as a bracketed reading after it.
-    const PAREN_READING_RE = /^([おご]?[一-龯㐀-䶿々ヶ][一-龯㐀-䶿々ヶぁ-んァ-ヶー]*?)[(（]([ぁ-んァ-ヶー]+)[)）]/;
+    // Cycle 624: village lesson rules author the same gloss with a
+    // space (片道 (かたみち) vs 往復 (おうふく), 84 spots); the space
+    // form slipped past and showed ruby + bracketed reading doubled.
+    const PAREN_READING_RE = /^([おご]?[一-龯㐀-䶿々ヶ][一-龯㐀-䶿々ヶぁ-んァ-ヶー]*?)\s*[(（]([ぁ-んァ-ヶー]+)[)）]/;
     while (i < text.length) {
       const paren = PAREN_READING_RE.exec(text.slice(i));
       if (paren && KANJI_RE.test(paren[1])) {

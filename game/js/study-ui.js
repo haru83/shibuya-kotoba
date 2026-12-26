@@ -155,7 +155,7 @@
   // instead of a bracketed second reading in the sentence.
   function promptRubyHtml(text) {
     const str = String(text == null ? '' : text);
-    const re = /([一-龯㐀-䶿々ヶぁ-んァ-ヶー]+)\(([ぁ-んァ-ヶー]+)\)/g;
+    const re = /([一-龯㐀-䶿々ヶぁ-んァ-ヶー]+)\s*\(([ぁ-んァ-ヶー]+)\)/g;
     let out = '';
     let last = 0;
     let m;
