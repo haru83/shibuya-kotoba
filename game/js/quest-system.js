@@ -175,6 +175,7 @@
           lessonKeys,
           visitedShops,
           delivered: q.delivered === true,
+          deliveryQuizFails: cleanStateCount(q.deliveryQuizFails, 100000),
           startedAt: cleanStateCount(q.startedAt, Date.now() + 86400000)
         };
         kept++;
@@ -730,6 +731,34 @@
     log.sideQuests[def.id] = done + 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return decision;
+  }
+  // Cycle 663: delivery quizzes reveal the answer on a miss and
+  // could be retried by leaving/re-entering the shop until the
+  // known answer landed -- then completeQuest paid the full
+  // quest reward (main delivery included). Record failed
+  // attempts on the active quest itself (survives reload and
+  // day change; a fresh accept starts clean) and downgrade a
+  // full-tier completion after any failure to the decayed tier,
+  // like cycles 656-662. Closing the quiz unanswered is not a
+  // failure. Progress/completion are unchanged.
+  function noteDeliveryQuizFail(qid) {
+    const qState = state.activeQuests[qid];
+    if (!qState) return 0;
+    qState.deliveryQuizFails = (Number(qState.deliveryQuizFails) || 0) + 1;
+    save();
+    return qState.deliveryQuizFails;
+  }
+  function deliveryQuizFailCount(qid) {
+    const qState = state.activeQuests[qid];
+    return qState ? (Number(qState.deliveryQuizFails) || 0) : 0;
+  }
+  function deliveryQuizRewardDecision(baseDecision, fails) {
+    if (!baseDecision || baseDecision.tier !== 'full' || !(Number(fails) > 0)) {
+      return baseDecision;
+    }
+    return { ...baseDecision, firstToday: false, tier: 'decay',
+      mult: farmMultForVisits(2), stamps: false, items: false,
+      deliveryRetry: true };
   }
 
   // --- INVENTORY ---
@@ -2190,7 +2219,7 @@
     if (!def.repeatable && state.completedQuests.includes(qid)) return { ok: false, msg: '이미 완료한 퀘스트입니다.' };
     if (def.reqQuest && !state.completedQuests.includes(def.reqQuest)) return { ok: false, msg: '선행 퀘스트를 먼저 완료하세요.' };
 
-    state.activeQuests[qid] = { kills: {}, lessons: 0, lessonKeys: [], visitedShops: {}, delivered: false, startedAt: Date.now() };
+    state.activeQuests[qid] = { kills: {}, lessons: 0, lessonKeys: [], visitedShops: {}, delivered: false, deliveryQuizFails: 0, startedAt: Date.now() };
     state.trackedQuestId = qid;
     if (def.grantOnAccept) {
       for (const [itemId, qty] of Object.entries(def.grantOnAccept)) {
@@ -2225,11 +2254,12 @@
       if (obj.kind === 'deliver' && obj.itemId) removeItem(obj.itemId, obj.count || 1);
     }
 
+    const deliveryFails = deliveryQuizFailCount(qid); // cycle 663
     delete state.activeQuests[qid];
     if (!state.completedQuests.includes(qid)) state.completedQuests.push(qid);
 
     const rew = def.rewards || {};
-    const questReward = claimSideQuestReward(def);
+    const questReward = deliveryQuizRewardDecision(claimSideQuestReward(def), deliveryFails);
     const questYenMult = questReward.mult;
     // Cycle 31: repeat decay covers the whole reward, not just yen.
     // A decayed same-day repeat pays no stamps, no items, and XP at
@@ -2339,7 +2369,7 @@
       paidXp,
       paidYen: questYen,
       paidStamps,
-      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questRewardExhausted ? ' · 오늘 퀘스트 보상은 다 받았어요' : questDecayed ? ' · 반복 감쇠(스탬프·아이템 없음)' : ''}, 스탬프 +${paidStamps})`
+      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questRewardExhausted ? ' · 오늘 퀘스트 보상은 다 받았어요' : questDecayed ? (questReward.deliveryRetry ? ' · 배달 퀴즈 재도전 감쇠(스탬프·아이템 없음)' : ' · 반복 감쇠(스탬프·아이템 없음)') : ''}, 스탬프 +${paidStamps})`
     };
   }
 
@@ -3120,6 +3150,9 @@
     recordShopVisit,
     getPendingDeliveryForShop,
     markDelivered,
+    noteDeliveryQuizFail,
+    deliveryQuizFailCount,
+    deliveryQuizRewardDecision,
     formatObjectiveText,
     formatObjectiveHtml,
     getNgPlus,

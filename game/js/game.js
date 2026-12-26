@@ -10102,14 +10102,19 @@
                   signalExposure: 'assisted'
                 } : null,
                 onSuccess: () => {
+                  const delFails = window.KotobaRpg.deliveryQuizFailCount
+                    ? window.KotobaRpg.deliveryQuizFailCount(pendingDel.id) : 0; // cycle 663
                   if (window.KotobaRpg.markDelivered(pendingDel.id)) {
                     spawnQuestProgressVfx(questProgressVfxPlan('delivery'));
-                    showToast(`배달 성공! [${pendingDel.title}] — ${pendingDel.giverName || '의뢰인'}에게 돌아가 보고하세요!`);
+                    showToast(`배달 성공! [${pendingDel.title}] — ${pendingDel.giverName || '의뢰인'}에게 돌아가 보고하세요!${delFails > 0 ? ' (재도전 성공이라 완료 보상은 감쇠돼요.)' : ''}`);
                   }
                   startAutoTalk();
                 },
                 onFail: () => {
-                  showToast('아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요!');
+                  if (window.KotobaRpg.noteDeliveryQuizFail) {
+                    window.KotobaRpg.noteDeliveryQuizFail(pendingDel.id); // cycle 663
+                  }
+                  showToast('아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요! (재도전 성공 보상은 감쇠돼요)');
                   startAutoTalk();
                 },
                 onClose: () => {

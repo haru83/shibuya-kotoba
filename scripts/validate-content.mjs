@@ -13131,6 +13131,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 662 dungeon quiz retry decay guard checked');
 }
 
+// Cycle 663: delivery quiz retry-after-fail (leave/re-enter shop)
+// must not pay the full quest reward.
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function noteDeliveryQuizFail(qid) {',
+    'function deliveryQuizRewardDecision(baseDecision, fails) {',
+    'deliveryQuizFails: cleanStateCount(q.deliveryQuizFails, 100000)',
+    'deliveryQuizRewardDecision(claimSideQuestReward(def), deliveryFails)',
+    'noteDeliveryQuizFail,',
+  ]) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 663 guard missing: ${token}`);
+  }
+  if (!game.includes('noteDeliveryQuizFail(pendingDel.id); // cycle 663')) {
+    fatal.push('game.js: cycle 663 delivery fail wiring missing');
+  }
+  console.log('cycle 663 delivery quiz retry decay guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
