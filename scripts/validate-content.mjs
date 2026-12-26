@@ -13682,6 +13682,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 697 board accept confirm checked');
 }
 
+// Cycle 698: controls reset must keep the two-tap arm (one tap
+// wiped accessibility settings, volumes and voice rate, no undo).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['let controlsResetArmedAt = 0',
+    'confirmTapAllowed(controlsResetArmedAt, performance.now())',
+    'performance.now() - controlsResetArmedAt > 6000',
+    "'정말 기본값으로'"])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 698 guard missing: ${token}`);
+  console.log('cycle 698 controls reset confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

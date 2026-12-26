@@ -13278,7 +13278,29 @@
   }
   const btnControlsReset = document.getElementById('btn-controls-reset');
   if (btnControlsReset) {
+    // Cycle 698: one tap wiped every control/accessibility setting
+    // (lefty, reduce-motion, font, volumes, voice rate) with no
+    // undo, from a plain "기본값으로" button. Arm first (정말
+    // 기본값으로, 600ms dwell, 6s expiry), like cycles 686-697.
+    let controlsResetArmedAt = 0;
     btnControlsReset.addEventListener('click', () => {
+      if (!controlsResetArmedAt
+        || performance.now() - controlsResetArmedAt > 6000) {
+        controlsResetArmedAt = performance.now();
+        btnControlsReset.textContent = '정말 기본값으로';
+        Sound.ui();
+        setTimeout(() => {
+          if (controlsResetArmedAt
+            && performance.now() - controlsResetArmedAt > 6000) {
+            controlsResetArmedAt = 0;
+            btnControlsReset.textContent = '기본값으로';
+          }
+        }, 6100);
+        return;
+      }
+      if (!confirmTapAllowed(controlsResetArmedAt, performance.now())) return; // cycle 698
+      controlsResetArmedAt = 0;
+      btnControlsReset.textContent = '기본값으로';
       const def = normalizeControlsSettings(null);
       controlsSettings.camSens = def.camSens;
       controlsSettings.autoAlign = def.autoAlign;
