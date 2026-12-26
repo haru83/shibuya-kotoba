@@ -794,7 +794,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'function clearCombatQuizState()',
     'if (!state.boss.parryActive) return;',
     'if (state.dead) { ougiModal.classList.add',
-    'if (completed && !state.dead)',
+    'if (completed && !state.dead && isOugiCombatMode(state.mode))',
     'const runId = ++bossReturnRunId;',
     'if (bossReturnRunId !== runId || state.mode !== \'boss\') return;',
     "const SAVE_EXPORT_KEYS = SAVE_KEYS.filter((k) => !k.endsWith('_bak'));",
@@ -11933,6 +11933,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game.js: cycle 597 spring full-gauge guard must precede markHealUsed');
   }
   console.log('cycle 597 full-gauge heal deferral checked');
+}
+
+// Cycle 598: ougi firing outside combat modes (villages/roads/
+// interiors) is refused with the gauge kept -- guards in
+// startOugiChant/openOugiModal/unleashOugiAttack/endChant.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('function isOugiCombatMode(mode)')) fatal.push('game.js: cycle 598 isOugiCombatMode missing');
+  const unleash = game.slice(game.indexOf('function unleashOugiAttack('), game.indexOf('function endChant'));
+  if (!(unleash.indexOf('!isOugiCombatMode(state.mode)') >= 0
+    && unleash.indexOf('!isOugiCombatMode(state.mode)') < unleash.indexOf('state.ougi = 0'))) {
+    fatal.push('game.js: cycle 598 unleash guard must precede gauge consumption');
+  }
+  if (!game.includes('completed && !state.dead && isOugiCombatMode(state.mode)')) {
+    fatal.push('game.js: cycle 598 endChant combat-mode gate missing');
+  }
+  console.log('cycle 598 ougi combat-mode guard checked');
 }
 
 if (warn.length) {

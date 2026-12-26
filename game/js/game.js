@@ -800,6 +800,17 @@
     const def = getZoneDef(m);
     return !!(def && def.playable);
   }
+  // Cycle 598: ougi hit resolution only exists in these modes (the
+  // unleash branches). Villages/roads/interiors show the same ougi
+  // button, and firing there burned the full 100% gauge plus a daily
+  // chant-reward slot while hitting nothing. Firing is refused there
+  // and the gauge is kept, like the cycle-597 heal deferral.
+  /*OUGI-MODE-START*/
+  function isOugiCombatMode(mode) {
+    return mode === 'world' || mode === 'boss'
+      || mode === 'dungeon' || mode === 'outskirts';
+  }
+  /*OUGI-MODE-END*/
   function getZoneGroup(key, createIfMissing) {
     if (!key) return null;
     if (zoneGroups[key]) return zoneGroups[key];
@@ -7672,6 +7683,10 @@
     // Cycle 67: a chant/modal completed after death must not pay
     // the reward or damage anything from beyond the grave.
     if (state.dead) { ougiModal.classList.add('hidden'); return; }
+    // Cycle 598: no hit branch exists outside combat modes, so a
+    // modal submitted after a mode change must not consume the
+    // gauge or claim the chant-reward slot either.
+    if (!isOugiCombatMode(state.mode)) { ougiModal.classList.add('hidden'); return; }
     const withReward = !opts || opts.reward !== false;
     ougiModal.classList.add('hidden');
     state.ougi = 0;
@@ -7767,7 +7782,8 @@
     chant.active = false; state.chantActive = false;
     if (chantStrip) chantStrip.classList.add('hidden');
     // Cycle 67: completing the chant after death pays nothing.
-    if (completed && !state.dead) {
+    // Cycle 598: same outside combat modes (no second hit lands).
+    if (completed && !state.dead && isOugiCombatMode(state.mode)) {
       applyOugiRecall(chant.tokens);
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
       if (Study) { const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5); const r = chantFull ? Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }) : Study.awardReward({ xp: 5 }); handleStudyReward(r, chantFull ? '영창 완성 보너스! (+10 XP)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
@@ -7859,6 +7875,7 @@
   function nextOugiSentence() { return ougiBag.next(); }
   function startOugiChant() {
     if (chant.active) return;
+    if (!isOugiCombatMode(state.mode)) { showToast('오의는 전투 중에만 발동할 수 있어요. 게이지는 그대로예요.'); return; }
     if (state.ougi < 100) { showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다! (길게 누르면 작문 오의)'); return; }
     const s = nextOugiSentence();
     // Fire first (0.65x): the quiz is a bonus, never a gate on the action.
@@ -7880,6 +7897,10 @@
   }
 
   function openOugiModal() {
+    if (!isOugiCombatMode(state.mode)) {
+      showToast('오의는 전투 중에만 발동할 수 있어요. 게이지는 그대로예요.');
+      return;
+    }
     if (state.ougi < 100) {
       showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다!');
       return;

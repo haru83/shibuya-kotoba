@@ -1061,6 +1061,7 @@ window.KotobaLocales.en = {
 "大将 NPC와 OTS 일본어 주문 대화": "Japanese ordering chat with the 大将 NPC at OTS",
 "奥義 게이지가 100%가 되면 발동할 수 있습니다!": "You can unleash it when the 奥義 gauge reaches 100%!",
 "奥義 게이지가 100%가 되면 발동할 수 있습니다! (길게 누르면 작문 오의)": "Use it when the 奥義 gauge hits 100%! (Hold for Writing Ultimate)",
+"오의는 전투 중에만 발동할 수 있어요. 게이지는 그대로예요.": "The ultimate can only be unleashed in combat. Your gauge is kept.",
 "文章奥義 · 문장 오의": "文章奥義 · Sentence Secret Technique",
 "文章奥義 발동! 「": "文章奥義 unleashed! 「",
 "文章奥義 발동! 「${ougiTargetTokens.join(' ')}」": "文章奥義 unleashed! 「${ougiTargetTokens.join(' ')}」",
