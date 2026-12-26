@@ -1793,8 +1793,9 @@
     let playingLine = -1;
     // Cycle 23: any quiz in the lesson (not just quiz[0]), options
     // shuffled once per open so re-renders keep the same order.
-    let lessonQuiz = (lesson.quiz && lesson.quiz.length)
-      ? lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)] : null;
+    let lessonQuizIndex = (lesson.quiz && lesson.quiz.length)
+      ? Math.floor(Math.random() * lesson.quiz.length) : -1;
+    let lessonQuiz = lessonQuizIndex >= 0 ? lesson.quiz[lessonQuizIndex] : null;
     let lessonQuizOpts = lessonQuiz && Study.shuffledOptions
       ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options
       : (lessonQuiz ? lessonQuiz.options : []);
@@ -1833,10 +1834,25 @@
     function redrawQuiz() {
       quizAnswered = false;
       quizResult = null;
-      lessonQuiz = lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)];
+      // Cycle 652: guarantee a different question when the lesson
+      // has one; the failed attempt already revealed this answer,
+      // so a repeat turned the retry into position recall. A
+      // single-quiz lesson keeps its question but must not keep
+      // the exact option layout either.
+      const previousOpts = lessonQuizOpts;
+      lessonQuizIndex = Study.pickDifferentQuizIndex
+        ? Study.pickDifferentQuizIndex(lesson.quiz.length, lessonQuizIndex, Math.random())
+        : (lessonQuizIndex + 1) % lesson.quiz.length;
+      lessonQuiz = lesson.quiz[lessonQuizIndex];
       lessonQuizOpts = Study.shuffledOptions
-        ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options
-        : lessonQuiz.options;
+        ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options.slice()
+        : lessonQuiz.options.slice();
+      if (lessonQuizOpts.length > 1
+        && lessonQuizOpts.every((opt, i) => opt === previousOpts[i])) {
+        const last = lessonQuizOpts.length - 1;
+        [lessonQuizOpts[0], lessonQuizOpts[last]] =
+          [lessonQuizOpts[last], lessonQuizOpts[0]];
+      }
       render();
     }
 

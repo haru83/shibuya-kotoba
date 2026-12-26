@@ -12876,6 +12876,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 651 diary quiz retry reshuffle guard checked');
 }
 
+// Cycle 652: keigo retry must draw a different question when the
+// lesson has one -- the button promises it and the failed attempt
+// already revealed the answer. Single-quiz lessons must at least
+// change the option layout.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function pickDifferentQuizIndex(count, currentIndex, randomValue) {',
+    '    pickDifferentQuizIndex,\n',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 652 guard missing: ${token}`);
+  }
+  for (const token of [
+    'let lessonQuizIndex =',
+    'Study.pickDifferentQuizIndex(lesson.quiz.length, lessonQuizIndex, Math.random())',
+    'lessonQuizOpts.every((opt, i) => opt === previousOpts[i])',
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 652 guard missing: ${token}`);
+  }
+  if (ui.includes('lessonQuiz = lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)];')) {
+    fatal.push('study-ui.js: cycle 652 plain random redraw returned');
+  }
+  console.log('cycle 652 keigo retry different-question guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

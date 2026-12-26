@@ -7770,6 +7770,24 @@
     return picks;
   }
 
+  // Cycle 652: the keigo retry button promises a different
+  // question ("다른 문제로 다시 도전"), but a plain random redraw
+  // repeated the just-failed question one time in three on the
+  // 200 three-quiz lessons -- with its answer already revealed.
+  // Pick an offset of 1..count-1 from the current index so the
+  // retry question always differs when another one exists.
+  function pickDifferentQuizIndex(count, currentIndex, randomValue) {
+    const n = Math.floor(Number(count) || 0);
+    if (n <= 0) return -1;
+    if (n === 1) return 0;
+    const r = Number.isFinite(randomValue)
+      ? Math.min(Math.max(randomValue, 0), 0.999999999)
+      : Math.random();
+    const cur = Math.floor(Number(currentIndex));
+    if (!(cur >= 0 && cur < n)) return Math.floor(r * n);
+    return (cur + 1 + Math.floor(r * (n - 1))) % n;
+  }
+
   // Shuffle a stored option list without mutating the source data;
   // returns the new options plus the tracked answer index.
   function shuffledOptions(options, answerIndex) {
@@ -9947,6 +9965,7 @@
     lessonProgress,
     getSignQuiz,
     shuffledOptions,
+    pickDifferentQuizIndex,
     keigoQuizExplanation,
     getVenueKeigoLesson,
     getBossParryChallenge,
