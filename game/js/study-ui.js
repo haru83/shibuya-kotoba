@@ -5576,9 +5576,16 @@
           const expanded = q.id === expandedQuestId;
           const objs = q.progress || q.objectives || [];
           const doneN = objs.filter((o) => o.done).length;
+          const curSum = objs.reduce((a, o) => a + (Number(o.cur) || 0), 0);
+          const reqSum = objs.reduce((a, o) => a + (Number(o.req) || 1), 0);
+          // Cycle 579 (UI audit P2-4): available/done rows showed a
+          // meaningless 0/N (or N/N) objective count. Only active
+          // quests carry progress; available rows name the giver to
+          // talk to instead.
           const sub = [typeLabel[q.type] || q.type,
             questStateLabel[e.state],
-            objs.length ? `${doneN}/${objs.length}` : ''].filter(Boolean).join(' · ');
+            e.section === 'active' && objs.length ? `${curSum}/${reqSum}` : '',
+            e.section === 'available' ? (q.giverName || '') : ''].filter(Boolean).join(' · ');
           return `<div class="quest-row-wrap ${expanded ? 'expanded' : ''}">
             <button type="button" class="quest-row ${e.state}" data-quest-toggle="${q.id}" aria-expanded="${expanded}">
               <span class="quest-row-dot" aria-hidden="true"></span>
@@ -6768,9 +6775,16 @@
         <div class="rpg-card-head"><strong>${Study.escapeHtml(q.title)}</strong>
         <span class="mini-tag ${kind === 'active' ? '' : 'gold'}">${stateLabel}</span></div>
         <div class="npc-quest-bubble"><span class="npc-quest-speaker">${Study.escapeHtml(q.giverName || '')}</span>
-        <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt || '')}</div>
+        <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt || '')} <button type="button" class="mini-pill-btn btn-npc-q-tts" data-tts="${Study.escapeHtml((q.jpPrompt || '').replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
         <div class="card-ex">${quizTextHtml(q.descKo || '')}</div></div>
         <div class="rpg-obj-list">${objs.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${objectiveHtml(Rpg, o)}</span>`).join('')}</div>
+        ${q.hintKo ? `<div class="card-ex quest-preview-line">${ico('star')} ${Study.escapeHtml(q.hintKo)}</div>` : ''}
+        ${kind === 'available' && Rpg.getQuestPreview ? (() => { const pv = Rpg.getQuestPreview(q.id); if (!pv) return '';
+          const notes = [`보상: +${pv.rewards.xp} XP · +¥${pv.rewards.yen.toLocaleString()} · 스탬프 +${pv.rewards.stamps}`];
+          if (pv.grantItems.length) notes.push(`수주 시 지급: ${pv.grantItems.map((i) => `${i.nameJa}(${i.nameKo}) ×${i.qty}`).join(', ')}`);
+          if (pv.consumeItems) notes.push('완료 시 모은 재료가 소모돼요.');
+          if (pv.readyOnAccept) notes.push('이미 목표를 갖춰 수주 즉시 완료할 수 있어요.');
+          return notes.map((n) => `<div class="card-ex quest-preview-line">${Study.escapeHtml(n)}</div>`).join(''); })() : ''}
         ${btn ? `<div class="rpg-btn-row">${btn}</div>` : ''}
       </div>`;
     };
@@ -6792,6 +6806,9 @@
       title: q.title, lines: q.story.intro, choice: q.story.choice,
       onChoice: (tone, opt) => recordStoryChoice(q.id, tone, opt),
       onDone: after
+    });
+    rpgDialogBody.querySelectorAll('.btn-npc-q-tts').forEach((b) => {
+      b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
     });
     rpgDialogBody.querySelectorAll('.btn-npc-q-accept').forEach((b) => {
       b.addEventListener('click', () => {
