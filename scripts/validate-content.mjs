@@ -12194,6 +12194,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 617 level/arena/boss decay cap guard checked');
 }
 
+// Cycle 618: village dungeon boss decayed repeats capped per day.
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['const DUNGEON_BOSS_DECAY_PER_DAY = 2;',
+    "tier: first ? 'full' : decayed ? 'decay' : 'none'"]) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 618 dungeon boss decay cap missing: ${token}`);
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if ((game.match(/\$\{bossRewardNote\}/g) || []).length !== 7)
+    fatal.push('game.js: cycle 618 exhausted note must ride 7 boss toasts');
+  console.log('cycle 618 dungeon boss decay cap guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

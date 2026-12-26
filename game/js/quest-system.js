@@ -591,9 +591,18 @@
   // kill, so elevator-to-boss-floor repeat kills farmed yen/items
   // forever. First clear of the day pays full; repeats decay like
   // other repeat farming and drop stamps/items.
+  // Cycle 618: the decayed tier itself was uncapped -- village final
+  // bosses still paid x0.4 (up to ~¥2,200 + 92 XP) on every repeat
+  // kill, the same farm the cycle-617 cap closed for the world boss.
+  // Decay now pays for DUNGEON_BOSS_DECAY_PER_DAY repeats per
+  // dungeon+floor, then nothing (kills still count for progress).
+  const DUNGEON_BOSS_DECAY_PER_DAY = 2;
   function bossRewardDecision(killsToday) {
-    const first = !(Number(killsToday) > 0);
-    return { firstToday: first, mult: first ? 1 : farmMultForVisits(2),
+    const kills = Math.max(0, Number(killsToday) || 0);
+    const first = kills === 0;
+    const decayed = !first && kills <= DUNGEON_BOSS_DECAY_PER_DAY;
+    return { firstToday: first, tier: first ? 'full' : decayed ? 'decay' : 'none',
+      mult: first ? 1 : decayed ? farmMultForVisits(2) : 0,
       stamps: first, items: first };
   }
   function claimBossReward(dungeonId, floor) {
@@ -2983,6 +2992,7 @@
     recordDungeonBossDefeated,
     bossRewardDecision,
     claimBossReward,
+    DUNGEON_BOSS_DECAY_PER_DAY,
     eventShrineReward,
     isEventShrineClaimedToday,
     claimEventShrine,

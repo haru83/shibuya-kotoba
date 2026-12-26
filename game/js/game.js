@@ -7359,9 +7359,13 @@
     }
     // Cycle 350 (G9): first boss clear of the day pays full; repeat
     // kills decay (yen/XP x farm mult, no stamps/items).
+    // Cycle 618: decayed repeats are capped per day; past the cap the
+    // branches below pay x0 and the toast says rewards are claimed.
     const bossClaim = (window.KotobaRpg && window.KotobaRpg.claimBossReward)
       ? window.KotobaRpg.claimBossReward(dId, floor)
       : { firstToday: true, mult: 1, stamps: true, items: true };
+    const bossRewardNote = bossClaim.tier === 'none'
+      ? ' (오늘 던전 보스 보상은 다 받았어요)' : '';
     spawnBossDefeatVfx(bossDefeatVfxPlan({
       defeated: true, dungeonId: dId, floor, firstToday: bossClaim.firstToday
     }));
@@ -7381,7 +7385,7 @@
           window.KotobaRpg.addItem(itemId, qty);
         }
       }
-      showToast(`15층 수호신 ${def.nameJa}(이나리 대여우신) 격파! 후시미 지하 회랑 완전 제패!`);
+      showToast(`15층 수호신 ${def.nameJa}(이나리 대여우신) 격파! 후시미 지하 회랑 완전 제패!${bossRewardNote}`);
     } else if (dId === 'dotonbori' && floor === 15) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('dotonbori') : null;
@@ -7398,7 +7402,7 @@
           window.KotobaRpg.addItem(itemId, qty);
         }
       }
-      showToast(`15층 수호자 ${def.nameJa}(대문어 대왕) 격파! 도톤보리 지하 상가 완전 제패!`);
+      showToast(`15층 수호자 ${def.nameJa}(대문어 대왕) 격파! 도톤보리 지하 상가 완전 제패!${bossRewardNote}`);
     } else if (dId === 'okinawa' && floor === 12) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('okinawa') : null;
@@ -7415,7 +7419,7 @@
           window.KotobaRpg.addItem(itemId, qty);
         }
       }
-      showToast(`12층 수호신 ${def.nameJa}(류구 산호룡) 격파! 산호 동굴 완전 제패!`);
+      showToast(`12층 수호신 ${def.nameJa}(류구 산호룡) 격파! 산호 동굴 완전 제패!${bossRewardNote}`);
     } else if (dId === 'sapporo' && floor === 15) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('sapporo') : null;
@@ -7432,7 +7436,7 @@
           window.KotobaRpg.addItem(itemId, qty);
         }
       }
-      showToast(`15층 수호신 ${def.nameJa}(설신 여제) 격파! 빙설 지하 회랑 완전 제패!`);
+      showToast(`15층 수호신 ${def.nameJa}(설신 여제) 격파! 빙설 지하 회랑 완전 제패!${bossRewardNote}`);
     } else if (dId === 'sumida' && floor === 10) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('sumida') : null;
@@ -7449,7 +7453,7 @@
           window.KotobaRpg.addItem(itemId, qty);
         }
       }
-      showToast(`10층 수호신 ${def.nameJa}(갓파왕) 격파! 스미다강 지하 수로 완전 제패!`);
+      showToast(`10층 수호신 ${def.nameJa}(갓파왕) 격파! 스미다강 지하 수로 완전 제패!${bossRewardNote}`);
     } else if (dId === 'meiji' && floor === 10) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('meiji') : null;
@@ -7466,14 +7470,14 @@
           window.KotobaRpg.addItem(itemId, qty);
         }
       }
-      showToast(`10층 수호신 ${def.nameJa}(대텐구왕) 격파! 메이지 숲 지하전 완전 제패!`);
+      showToast(`10층 수호신 ${def.nameJa}(대텐구왕) 격파! 메이지 숲 지하전 완전 제패!${bossRewardNote}`);
     } else if (dId === 'shibuya' && floor === 10 && window.KotobaRpg) {
       const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
       showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
     } else if (dId === 'shibuya' && floor === 20) {
       showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
     } else {
-      showToast(`${floor}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
+      showToast(`${floor}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!${bossRewardNote}`);
     }
     queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, floor));
   }
