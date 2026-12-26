@@ -7966,7 +7966,10 @@
     if (state.ougi < 100) { showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다! (길게 누르면 작문 오의)'); return; }
     const s = nextOugiSentence();
     // Fire first (0.65x): the quiz is a bonus, never a gate on the action.
-    unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);
+    // Cycle 666: fire-first is not a completion -- claiming the
+    // chant reward here paid full yen 600 before the quiz (even on
+    // timeout) and endChant claimed a second slot on completion.
+    unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null, { reward: false });
     chant.tokens = s.tokens.slice(); chant.picked = 0; chant.wrongCount = 0; chant.tts = s.tts;
     chant.order = fairShuffle(s.tokens);
     chant.maxTime = combatAssistProfile(controlsSettings.combatAssist).chantTime;
@@ -8051,6 +8054,7 @@
           renderOugiUi(ttsStr);
         } else {
           ougiWrongCount++; // cycle 661
+          if (Study && Study.notePendingQuizFail) Study.notePendingQuizFail('chant'); // cycle 666
           Sound.hit();
           showToast('어순이 다릅니다! 주어 → 목적어 → 동사 순으로 탭하세요.');
         }
@@ -8266,6 +8270,7 @@
         } else {
           Sound.hit();
           dlgWrongCount += 1;
+          if (Study && Study.notePendingQuizFail) Study.notePendingQuizFail(payload.kind === 'billboard' ? 'sign' : 'dialogue'); // cycle 666
           b.disabled = true;
           b.classList.add('wrong');
           // Cycle 32: first wrong pick is the signal (lapse / register

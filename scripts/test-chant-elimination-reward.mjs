@@ -23,12 +23,13 @@ const helperSrc = engine.slice(start, end);
 
 function makeClaim(fullLeft, decayLeft) {
   const calls = { full: 0, decay: 0 };
-  const fn = new Function('claimRewardSlot', 'claimDecayedReward', 'CHANT_FULL_REWARD_PER_DAY',
+  const fn = new Function('claimRewardSlot', 'claimDecayedReward', 'consumePendingQuizFails', 'CHANT_FULL_REWARD_PER_DAY',
     `${helperSrc}\nreturn claimChantReward;`)(
     () => { calls.full++; return fullLeft > 0; },
     () => { calls.decay++; return decayLeft > 0
       ? { tier: 'decay', reward: { xp: 5 } }
       : { tier: 'none', reward: { xp: 0 } }; },
+    () => 0,
     5);
   return { fn, calls };
 }

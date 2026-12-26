@@ -19,10 +19,11 @@ const end = engine.indexOf('\n  // Cycle 623:', start);
 assert.ok(end > start, 'helper slice bounded');
 function makeClaim(fullAvailable = true) {
   const calls = { full: 0, decay: 0 };
-  const fn = new Function('claimRewardSlot', 'claimDecayedReward', 'SIGN_FULL_REWARD_PER_DAY',
+  const fn = new Function('claimRewardSlot', 'claimDecayedReward', 'consumePendingQuizFails', 'SIGN_FULL_REWARD_PER_DAY',
     `${engine.slice(start, end)}\nreturn claimDialogueQuizReward;`)(
     () => { calls.full += 1; return fullAvailable; },
     () => { calls.decay += 1; return { tier: 'decay', reward: { xp: 5 } }; },
+    () => 0,
     5);
   return { fn, calls };
 }

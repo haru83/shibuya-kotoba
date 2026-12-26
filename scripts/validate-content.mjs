@@ -13027,7 +13027,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
   for (const token of [
     'function claimDialogueQuizReward(kind, wrongCount) {',
-    "if (!(Number(wrongCount) > 0)) {",
+    "if (!(effectiveWrong > 0)) {",
   ]) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 658 guard missing: ${token}`);
   }
@@ -13201,6 +13201,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 665 guard missing: ${token}`);
   }
   console.log('cycle 665 lesson quest retry decay guard checked');
+}
+
+// Cycle 666: sign/ougi wrong picks must persist as pending fails
+// (close/reopen reroll must not restore the full reward), and the
+// chant strip fire-first hit must not claim the chant reward.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function notePendingQuizFail(kind) {',
+    'function consumePendingQuizFails(kind) {',
+    "consumePendingQuizFails(kind === 'billboard' ? 'sign' : 'dialogue')",
+    "consumePendingQuizFails('chant')",
+    '    notePendingQuizFail,',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 666 guard missing: ${token}`);
+  }
+  for (const token of [
+    "Study.notePendingQuizFail('chant'); // cycle 666",
+    "Study.notePendingQuizFail(payload.kind === 'billboard' ? 'sign' : 'dialogue'); // cycle 666",
+    '{ reward: false });',
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 666 guard missing: ${token}`);
+  }
+  if (game.includes("unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);"))
+    fatal.push('game.js: cycle 666 fire-first chant reward claim back');
+  console.log('cycle 666 quiz reroll pending-fail guard checked');
 }
 
 if (warn.length) {

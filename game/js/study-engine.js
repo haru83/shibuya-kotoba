@@ -7879,6 +7879,25 @@
       delete profile.lessonQuizFails[key];
     }
   }
+  // Cycle 666: sign dialogue and the ougi chip modal reroll a fresh
+  // question/sentence on reopen, and their wrong counts were modal
+  // locals -- wrong pick, close, reopen, flawless pass paid the
+  // full reward (sign yen 1000 / chant yen 600) as if no elimination
+  // had happened, and reloading reset it too. A wrong pick now
+  // records a persisted pending fail (lessonQuizFails kind:pending,
+  // same sanitize as cycle 664); the next pass/completion on that
+  // surface consumes it and claims only the decayed tier, once.
+  function pendingQuizFailCount(kind) {
+    return lessonQuizFailCount(kind, 'pending');
+  }
+  function notePendingQuizFail(kind) {
+    return noteLessonQuizFail(kind, 'pending');
+  }
+  function consumePendingQuizFails(kind) {
+    const n = pendingQuizFailCount(kind);
+    if (n > 0) clearLessonQuizFails(kind, 'pending');
+    return n;
+  }
 
   // Cycle 30: keigo quizzes (700) carry no explanation field, so the
   // modal could only say right/wrong and let players guess again.
@@ -8592,13 +8611,17 @@
   // on a first-try pass.
   function claimDialogueQuizReward(kind, wrongCount) {
     const fullReward = { xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' };
-    if (!(Number(wrongCount) > 0)) {
+    // Cycle 666: a pending fail from a closed/reloaded dialogue
+    // counts exactly like a wrong pick in this one.
+    const effectiveWrong = (Number(wrongCount) || 0)
+      + consumePendingQuizFails(kind === 'billboard' ? 'sign' : 'dialogue');
+    if (!(effectiveWrong > 0)) {
       if (kind !== 'billboard' || claimRewardSlot('sign', SIGN_FULL_REWARD_PER_DAY)) {
         return { tier: 'full', reward: fullReward };
       }
     }
     const decay = claimDecayedReward('sign');
-    return { tier: decay.tier, reward: decay.reward, eliminated: Number(wrongCount) > 0 };
+    return { tier: decay.tier, reward: decay.reward, eliminated: effectiveWrong > 0 };
   }
   // Cycle 661: ougi chip modal / chant strip payoff. Wrong chips
   // were never disabled (modal: no timer at all; strip: only a
@@ -8607,12 +8630,17 @@
   // A completion after any wrong pick now claims only the decayed
   // tier and keeps the full slot; attack damage never changes.
   function claimChantReward(fullReward, wrongCount) {
-    if (!(Number(wrongCount) > 0)
+    // Cycle 666: pending ougi-modal fails survive close/reload and
+    // surface switches (strip/writing completion consumes them too,
+    // since all three share the chant slot).
+    const effectiveWrong = (Number(wrongCount) || 0)
+      + consumePendingQuizFails('chant');
+    if (!(effectiveWrong > 0)
       && claimRewardSlot('chant', CHANT_FULL_REWARD_PER_DAY)) {
       return { tier: 'full', reward: { ...(fullReward || {}) } };
     }
     const decay = claimDecayedReward('chant');
-    return { tier: decay.tier, reward: decay.reward, eliminated: Number(wrongCount) > 0 };
+    return { tier: decay.tier, reward: decay.reward, eliminated: effectiveWrong > 0 };
   }
   // Cycle 623: poodle lucky-yen payoff decision. Pays the skill
   // bonus while today's hit slots remain, then nothing.
@@ -10099,6 +10127,8 @@
     lessonFullRewardDecision,
     lessonQuizFailCount,
     noteLessonQuizFail,
+    notePendingQuizFail,
+    pendingQuizFailCount,
     keigoQuizExplanation,
     getVenueKeigoLesson,
     getBossParryChallenge,
