@@ -12452,6 +12452,38 @@
     // triggerPetFeed -- eating while dead consumed the onigiri and
     // healed a corpse under the death modal (also on lazy retry).
     if (state.dead || state.mode === 'title') return;
+    // Cycle 674 (user feedback): a street cat in front of the player
+    // gets the snack first -- cycle 596's full-gauge pet feeding
+    // hijacked the cat interaction. The pet is fed only when no cat
+    // is near; a recently fed cat just says it is full.
+    const nearCat = window.ShibuyaProps && window.ShibuyaProps.findNearestCat
+      ? window.ShibuyaProps.findNearestCat(state.player.x, state.player.z, 4.5) : null;
+    if (nearCat) {
+      if (nearCat.cat.fedCd > 0) {
+        showToast('고양이가 배부른지 골골거리며 쳐다봐요. 간식은 아껴 두세요!');
+        return;
+      }
+      if (ensureRpgThen(eatSnack, false, 'hud-consumable')) return;
+      const RpgCat = window.KotobaRpg;
+      const catSnack = RpgCat && RpgCat.consumePetSnack ? RpgCat.consumePetSnack() : { ok: false };
+      if (!catSnack.ok) {
+        Sound.hit();
+        showToast(catSnack.msg || '간식이 없어요. 약국에서 간식을 사 보세요!');
+        return;
+      }
+      const fed = window.ShibuyaProps.feedNearestCat(state.player.x, state.player.z, 4.5);
+      if (!fed || !fed.ok) {
+        // Cat wandered off / just fed between check and consume:
+        // refund is not possible, so treat as a happy nibble.
+        showToast('고양이가 배부른지 골골거리며 쳐다봐요.');
+        return;
+      }
+      spawnShockRing(new THREE.Vector3(fed.x, 0.35, fed.z), 0xf6a5c0, 2.2);
+      spawnFloatingText(new THREE.Vector3(fed.x, 1.2, fed.z), '♥ にゃ〜♪', 'break');
+      showToast(`고양이에게 ${catSnack.item.nameJa}(${catSnack.item.nameKo})을(를) 줬어요. 고양이가 좋아해요!`);
+      updateHudBars();
+      return;
+    }
     // Cycle 12: the HUD onigiri consumes a real inventory onigiri
     // (HP +45 / SP +60) instead of a free full heal.
     // Cycle 15: inventory lives in lazy rpg; not-loaded retries after

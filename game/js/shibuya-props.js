@@ -220,6 +220,14 @@
   const bumpDeck = createUniqueDeck(PED_BUMP_LINES);
   const chatDeck = createUniqueDeck(PED_CHAT_LINES);
   const catDeck = createUniqueDeck(CAT_LINES);
+  // Cycle 674 (user feedback): happy lines when a street cat is fed.
+  const CAT_HAPPY_LINES = [
+    { jp: 'ありがとうニャ！おいしい♪', pronunciation: 'ありがとうニャ！おいしい♪', ko: '고맙다냥! 맛있다냥♪' },
+    { jp: 'ごろごろごろ…しあわせニャ', ko: '골골골골… 행복하다냥' },
+    { jp: 'もぐもぐ、うれしいニャ♪', ko: '냠냠, 기쁘다냥♪' },
+    { jp: 'また来てニャ♪', pronunciation: 'またきてニャ♪', ko: '또 와 달라냥♪' }
+  ];
+  const catHappyDeck = createUniqueDeck(CAT_HAPPY_LINES);
 
   // Cycle 180: pedestrian chat context. Season/christmasWeek use the
   // same device-date rule as game.js (winter Dec-Feb, Christmas
@@ -2228,7 +2236,7 @@
         x: safe.x, z: safe.z,
         yaw: idx * 1.1,
         headRx: 0, tailRz: 0, legSw: 0,
-        stroll: cs.stroll, phase: idx * 1.5, chatCd: 0
+        stroll: cs.stroll, phase: idx * 1.5, chatCd: 0, happyTimer: 0, fedCd: 0
       });
     });
     if (cats.length) {
@@ -2794,7 +2802,11 @@
       const catLegOffsets = [[-0.09, 0.12, 0.16], [0.09, 0.12, 0.16], [-0.09, 0.12, -0.16], [0.09, 0.12, -0.16]];
       for (const c of cats) {
         if (c.chatCd > 0) c.chatCd -= dt;
-        c.tailRz = Math.sin(time * 3.4 + c.phase) * 0.42;
+        if (c.fedCd > 0) c.fedCd -= dt;
+        if (c.happyTimer > 0) c.happyTimer -= dt;
+        const happy = c.happyTimer > 0;
+        c.tailRz = Math.sin(time * (happy ? 9 : 3.4) + c.phase) * (happy ? 0.6 : 0.42);
+        const hopY = happy ? Math.abs(Math.sin(time * 7 + c.phase)) * 0.16 : 0;
 
         const distP = player ? Math.hypot(c.x - player.x, c.z - player.z) : 99;
         if (distP < 4.5 && player) {
@@ -2820,16 +2832,16 @@
             c.legSw = Math.sin(time * 6.5 + c.phase) * 0.35;
           }
         }
-        c.group.position.set(c.x, 0, c.z);
+        c.group.position.set(c.x, hopY, c.z);
         c.group.rotation.y = c.yaw;
         setPart(catInst.shadow, c.idx, c.x, 0, c.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 0.84, 0.84, 1);
-        setPart(catInst.body, c.idx, c.x, 0, c.z, c.yaw, 0, 0.28, 0, Math.PI / 2, 0, 0, 1, 1, 1);
-        setPart(catInst.head, c.idx, c.x, 0, c.z, c.yaw, 0, 0.44, 0.28, c.headRx, 0, 0, 1, 1, 1);
-        setPart(catInst.tail, c.idx, c.x, 0, c.z, c.yaw, 0, 0.32, -0.26, 0, 0, c.tailRz, 1, 1, 1);
+        setPart(catInst.body, c.idx, c.x, hopY, c.z, c.yaw, 0, 0.28, 0, Math.PI / 2, 0, 0, 1, 1, 1);
+        setPart(catInst.head, c.idx, c.x, hopY, c.z, c.yaw, 0, 0.44, 0.28, c.headRx, 0, 0, 1, 1, 1);
+        setPart(catInst.tail, c.idx, c.x, hopY, c.z, c.yaw, 0, 0.32, -0.26, 0, 0, c.tailRz, 1, 1, 1);
         for (let l = 0; l < 4; l++) {
           const [lx, ly, lz] = catLegOffsets[l];
           const sw = (l === 0 || l === 3) ? c.legSw : -c.legSw;
-          setPart(catInst.legs, c.idx * 4 + l, c.x, 0, c.z, c.yaw, lx, ly, lz, sw, 0, 0, 1, 1, 1);
+          setPart(catInst.legs, c.idx * 4 + l, c.x, hopY, c.z, c.yaw, lx, ly, lz, sw, 0, 0, 1, 1, 1);
         }
       }
       catInst.shadow.instanceMatrix.needsUpdate = true;
@@ -3103,6 +3115,34 @@
     }
   }
 
+  // Cycle 674 (user feedback): the snack button fed the pet even in
+  // front of a street cat. game.js asks here first; a cat within
+  // bubble range (4.5m) gets the snack and reacts happily, and the
+  // pet is fed only when no cat is near. fedCd keeps a full cat
+  // from silently eating the whole snack stock.
+  function findNearestCat(px, pz, maxD) {
+    let best = null;
+    let bestDist = maxD || 4.5;
+    for (const c of cats) {
+      const d = Math.hypot(c.x - px, c.z - pz);
+      if (d < bestDist) { bestDist = d; best = c; }
+    }
+    return best ? { cat: best, dist: bestDist } : null;
+  }
+  function feedNearestCat(px, pz, maxD) {
+    const found = findNearestCat(px, pz, maxD);
+    if (!found) return null;
+    const c = found.cat;
+    if (c.fedCd > 0) return { ok: false, reason: 'full', dist: found.dist, x: c.x, z: c.z };
+    c.fedCd = 30;
+    c.happyTimer = 2.4;
+    c.chatCd = Math.max(c.chatCd, 12);
+    c.yaw = Math.atan2(px - c.x, pz - c.z);
+    const line = catHappyDeck.next(new Set(activeBubbles.map((ab) => ab.textKey)));
+    showSpeechBubble(c.group, line, 1.05, true);
+    return { ok: true, dist: found.dist, x: c.x, z: c.z, line };
+  }
+
   window.ShibuyaProps = {
     populate,
     update,
@@ -3110,6 +3150,8 @@
     hideChatBubbles,
     getSeats: () => seats,
     findNearestSeat,
+    findNearestCat,
+    feedNearestCat,
     getStreetProps: () => streetProps,
     findNearestStreetProp,
     getVehicleStats: () => vehicles.map((v) => ({

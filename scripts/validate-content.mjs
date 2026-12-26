@@ -13363,6 +13363,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 673 social touch-target guard checked');
 }
 
+// Cycle 674: remaining touch targets must stay >=44px.
+{
+  const css = readFileSync(join(root, 'game/css/style.css'), 'utf8');
+  for (const token of [
+    'body .pet-q-btn,body .btn-claim-quest,body .plan-claim-btn,body .mp-chat-chip{min-height:44px}',
+    'body .dlg-close-btn{min-height:44px;padding:4px 14px;display:inline-flex;align-items:center}',
+    'body .rpg-head-details summary,body .deck-head-details summary{min-height:44px;display:flex;align-items:center}',
+    'body .controls-toggle,body .controls-reset,body .btn-ghost-sm{min-height:44px}',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 674 guard missing: ${token}`);
+  }
+  console.log('cycle 674 remaining touch-target guard checked');
+}
+
+// Cycle 674: snack button must feed a nearby street cat before the pet.
+{
+  const props = readFileSync(join(root, 'game/js/shibuya-props.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['CAT_HAPPY_LINES', 'function feedNearestCat', 'c.happyTimer = 2.4'])
+    if (!props.includes(token)) fatal.push(`shibuya-props.js: cycle 674 guard missing: ${token}`);
+  const eat = game.slice(game.indexOf('function eatSnack()'));
+  if (!(eat.indexOf('findNearestCat') >= 0 && eat.indexOf('findNearestCat') < eat.indexOf('triggerPetFeed()')))
+    fatal.push('game.js: cycle 674 cat-before-pet snack priority missing');
+  console.log('cycle 674 cat snack priority guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

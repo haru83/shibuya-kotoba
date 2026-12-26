@@ -33,6 +33,6 @@ assert.ok(!feedSeg.includes('state.hp') && !feedSeg.includes('state.sp'),
 assert.ok(feedSeg.includes('consumePetSnack()'), 'pet snack consumption kept');
 // Button title explains the dual behavior.
 const html = read('game/index.html');
-assert.ok(html.includes('간식 (체력/기력 회복 · 가득하면 왕왕이에게 급여)'), 'snack title updated');
+assert.ok(html.includes('간식 (고양이 앞에서는 고양이에게 · 가득하면 왕왕이에게 급여 · 아니면 체력/기력 회복)'), 'snack title updated');
 
 console.log('test-snack-pet-feed: OK');

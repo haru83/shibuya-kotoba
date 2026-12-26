@@ -22376,4 +22376,12 @@ window.KotobaLocales.en = {
 "시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 감쇠 보상은 다 받았어요${purgePlan.fullPreserved ? ' · 전액 보상은 정화 성공 시 받을 수 있어요' : ''})": "Time's up! Seal ${Math.round(ratio * 100)}% destroyed (today's decayed seal rewards are all claimed${purgePlan.fullPreserved ? ' · the full reward is still available on a clear' : ''})",
 "시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 — 감쇠 보상 +${r.xp} XP${purgePlan.fullPreserved ? ' · 전액 보상은 정화 성공 시 받을 수 있어요' : ''}": "Time's up! Seal ${Math.round(ratio * 100)}% destroyed — decayed reward +${r.xp} XP${purgePlan.fullPreserved ? ' · the full reward is still available on a clear' : ''}",
 " · 전액 보상은 정화 성공 시 받을 수 있어요": " · the full reward is still available on a clear",
+"고양이가 배부른지 골골거리며 쳐다봐요. 간식은 아껴 두세요!": "The cat purrs, looking full. Save the snack!",
+"고양이가 배부른지 골골거리며 쳐다봐요.": "The cat purrs, looking full.",
+"고맙다냥! 맛있다냥♪": "Thanks, meow! Yummy♪",
+"골골골골… 행복하다냥": "Purr purr purr… so happy, meow",
+"냠냠, 기쁘다냥♪": "Nom nom, happy meow♪",
+"또 와 달라냥♪": "Come again, meow♪",
+"고양이에게 ${catSnack.item.nameJa}(${catSnack.item.nameKo})을(를) 줬어요. 고양이가 좋아해요!": "You gave the cat ${catSnack.item.nameJa}. The cat loves it!",
+"간식 (고양이 앞에서는 고양이에게 · 가득하면 왕왕이에게 급여 · 아니면 체력/기력 회복)": "Snack (feed a nearby cat first · pet when full · otherwise heal)",
 };
