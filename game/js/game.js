@@ -2177,6 +2177,11 @@
     if (s.dead) return 'blocked-dead';
     if (s.mode === 'title') return 'blocked-title';
     if (s.onboarding) return 'blocked-onboarding';
+    // Cycle 609: the scramble marker is gone (cycle 547); the arena
+    // starts only from the explicit combat-guide button while the
+    // player is actually in Shibuya, never as a free teleport home
+    // from a village, shop, road, or dungeon.
+    if (s.mode !== 'world') return 'blocked-place';
     if (s.active && Number(s.remaining) > 0) return 'resume';
     return 'start';
   }
@@ -2237,8 +2242,11 @@
       showToast('첫 안내를 마친 뒤 전투 아레나에 도전할 수 있어요.', 3600);
       return false;
     }
+    if (decision === 'blocked-place') {
+      showToast('전투 아레나는 시부야에서 시작할 수 있어요. 시부야로 돌아온 뒤 전투 안내에서 도전해 주세요.', 4200);
+      return false;
+    }
     clearCombatQuizState();
-    returnToWorld();
     if (decision === 'resume') {
       const progress = arenaProgressOf(state.arena, arenaRemaining());
       showToast(`전투 아레나 재개! 남은 모지바케 ${progress.remaining}체 (${progress.defeated}/${progress.total} 정화)`, 4200);

@@ -1033,7 +1033,7 @@
       { head: `봉인 정화 보상 · ${todayText(g.purge.today)}`,
         detail: `전액 ${g.purge.fullReward} · 이후 ${g.purge.decayedReward} · ${g.purge.partialNote}` },
       { head: `스크램블 전투 아레나 · 모지바케 ${g.arena.enemies}체`,
-        detail: `스크램블 아레나 표지에서 시작 · 체력 ${g.arena.enemyHp.join('/')} · 약점 속성으로 BREAK를 노려요 · ${g.arena.resumeNote} · ${g.arena.blockNote}` },
+        detail: `시부야에서 전투 안내의 시작 버튼으로 시작 · 체력 ${g.arena.enemyHp.join('/')} · 약점 속성으로 BREAK를 노려요 · ${g.arena.resumeNote} · ${g.arena.blockNote}` },
       { head: `아레나 보상 · ${todayText(g.arena.today)}`,
         detail: `전액 1체당 ${g.arena.fullPerKill} (하루 ${g.arena.today.cap}체 = 한 판 분량) · 이후 1체당 ${g.arena.decayedPerKill} · 반복 연습도 일일 퀘스트 사냥 진행은 올라요` },
     ].map((row) => guideRowHtml('special-row',
@@ -6374,7 +6374,16 @@
         const cg = Rpg.getCombatGuide ? Rpg.getCombatGuide() : null;
         if (cg) {
           const row = (title, desc) => `<details class="combat-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`;
+          const arenaState = gs && gs.arena ? gs.arena : null;
+          const arenaRemaining = gs && Array.isArray(gs.enemies)
+            ? gs.enemies.filter((e) => e && e.arena).length : 0;
+          const arenaActive = !!(arenaState && arenaState.active && arenaRemaining > 0);
           bodyHtml = `
+            <div class="rpg-card arena-entry-card">
+              <div class="rpg-card-head"><strong>스크램블 전투 아레나</strong><span class="mini-tag ${arenaActive ? 'gold' : ''}">${arenaActive ? `진행 중 ${arenaState.defeated}/${arenaState.total}` : '모지바케 4체'}</span></div>
+              <div class="card-ex">시부야에 있을 때만 시작할 수 있어요. 버튼을 누르면 스크램블 주변에 모지바케 4체가 나타나요.</div>
+              <div class="rpg-btn-row"><button type="button" class="btn-primary-sm" id="btn-start-arena">${ico('sword')} ${arenaActive ? '전투 아레나 재개' : '전투 아레나 시작'}</button></div>
+            </div>
             ${collapsibleGuideHtml('sword', '전투 안내', 'combat-guide-summary', `<strong>공격력 ${cg.atk} · 베기 기본 ${cg.slashBase} · 치명타 ${cg.critPct}%</strong><div class="card-ex">전투 어시스트: ${Study.escapeHtml(cg.assistLabel)} (받는 피해 ${Math.round(cg.assistDamageMult * 100)}% · 피격 무적 ${cg.assistInvuln}초) — 조작 설정에서 바꿀 수 있고 보상·업적·학습 기록은 줄지 않아요.`, `
             ${row('약점 속성 · 자동 선택', `적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고, 약점 공격은 피해 ×${cg.weakMult}예요.`)}
             ${row('3연격 콤보 · 치명타', `베기를 이어가면 3번째 피니셔가 피해 ×${cg.finisherMult}예요. 치명타(${cg.critPct}%)는 피해 ×${cg.critMult}예요.`)}
@@ -6408,6 +6417,15 @@
 
       rpgDialogBody.querySelectorAll('.rpg-tab').forEach((b) => {
         b.addEventListener('click', () => { tab = b.dataset.t; Sound.ui(); render(); });
+      });
+      const arenaBtn = rpgDialogBody.querySelector('#btn-start-arena');
+      if (arenaBtn) arenaBtn.addEventListener('click', () => {
+        Sound.ui();
+        if (!window.KotobaGame || !window.KotobaGame.startCombatArena) {
+          toast('전투 아레나를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');
+          return;
+        }
+        if (window.KotobaGame.startCombatArena()) rpgDialog.close();
       });
       rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
         b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));

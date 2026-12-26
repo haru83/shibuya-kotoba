@@ -8684,7 +8684,7 @@
         fullPerKill: '+12 XP · ¥192 · 정화 +2',
         decayedPerKill: '+3 XP',
         resumeNote: '중간에 나가도 남은 모지바케와 정화 수가 유지돼요',
-        blockNote: '쓰러진 상태·타이틀·첫 안내 중에는 시작할 수 없어요',
+        blockNote: '시부야에서만 시작할 수 있고, 쓰러진 상태·타이틀·첫 안내 중에는 시작할 수 없어요',
         today: slot('arena', ARENA_FULL_REWARD_PER_DAY),
       },
     };

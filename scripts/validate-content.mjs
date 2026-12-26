@@ -12053,6 +12053,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 608 chest claim-once guard checked');
 }
 
+// Cycle 609: arena entry must stay explicit (combat-guide button)
+// and Shibuya-only; the removed scramble marker must not return in
+// guide text, and starting must not teleport the player home.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const seg = game.slice(game.indexOf('function startCombatArena()'), game.indexOf('// One kill funnel'));
+  if (!game.includes("if (s.mode !== 'world') return 'blocked-place';")) fatal.push('game.js: cycle 609 arena place guard missing');
+  if (seg.includes('returnToWorld()')) fatal.push('game.js: cycle 609 arena teleport returned');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!ui.includes('id="btn-start-arena"')) fatal.push('study-ui.js: cycle 609 arena button missing');
+  if (!ui.includes('window.KotobaGame.startCombatArena()')) fatal.push('study-ui.js: cycle 609 arena button unwired');
+  if (ui.includes('스크램블 아레나 표지에서 시작')) fatal.push('study-ui.js: cycle 609 stale arena marker guide returned');
+  console.log('cycle 609 arena entry guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
