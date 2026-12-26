@@ -5230,21 +5230,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 189 security hardening checked (peer cap, presence gate, no author_id select)');
 }
 
-// Cycle 190: protagonist avatar gear. Catalog data must keep the
-// paid-shop structure (premium items carry price/productId and are
-// not buyable with in-game currency), presence must carry gear, and
-// the gear UI must exist in study-ui.
+// Cycle 190/575: protagonist avatar gear. Catalog is yen-only
+// (no paid structure), presence must carry gear, and the gear UI
+// must exist in study-ui.
 {
   const gear = readFileSync(join(root, 'game', 'js', 'avatar-gear.js'), 'utf8');
   const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   for (const marker of ['SLOTS', 'sanitizeGear', 'buyGear', 'toggleEquipGear',
-    'encodeEquipped', 'decodeEquipped', 'applyToHero', 'productId']) {
+    'encodeEquipped', 'decodeEquipped', 'applyToHero']) {
     if (!gear.includes(marker)) fatal.push(`avatar-gear.js: cycle 190 marker missing: ${marker}`);
   }
-  if (!gear.includes("it.acquire.type === 'premium'")) {
-    fatal.push('avatar-gear.js: cycle 190 premium items must not be in-game buyable');
+  if (gear.includes('premium') || gear.includes('productId')) {
+    fatal.push('avatar-gear.js: cycle 575 paid structure remains');
   }
   if (!mp.includes('gear: gear') || !mp.includes('decodeEquipped(meta.gear)')) {
     fatal.push('multiplayer.js: cycle 190 presence gear missing');
@@ -5255,7 +5254,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!engine.includes('avatarGear') || !engine.includes('buyAvatarGear')) {
     fatal.push('study-engine.js: cycle 190 avatarGear save/API missing');
   }
-  console.log('cycle 190 avatar gear checked (slots, premium structure, presence gear)');
+  console.log('cycle 190 avatar gear checked (slots, yen-only, presence gear)');
 }
 
 // Cycle 191: 3D canvas labels must localize. Canvas textures bypass
@@ -5728,9 +5727,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 206 wake lock checked (screen stays on while playing)');
 }
 
-// Cycle 207: stamp/yen guides must include the avatar-gear sink
-// (epic = stamps, rare = yen, cycle 190) — the largest sink of
-// both currencies was invisible in the economy guides.
+// Cycle 207/575: yen guide must include the hero-fashion sink;
+// stamp guide gear sink is null now that fashion is yen-only.
 {
   const gear = readFileSync(join(root, 'game', 'js', 'avatar-gear.js'), 'utf8');
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
@@ -5738,9 +5736,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const [name, src, markers] of [
     ['avatar-gear.js', gear, ['function gearSinkSummary', 'gearSinkSummary: gearSinkSummary']],
     ['study-engine.js', engine, ['function gearSink(', "gearSink('stamp', stamps)", "gearSink('yen', yen)",
-      '영웅 장비 (아바타 꾸미기)', '희귀 장비 (아바타 꾸미기)']],
-    ['study-ui.js', ui, ['영웅 장비 ${g.gear.owned}/${g.gear.total} 보유',
-      '희귀 장비 ${g.gear.owned}/${g.gear.total} 보유']],
+      '주인공 패션']],
+    ['study-ui.js', ui, ['주인공 패션 ${g.gear.owned}/${g.gear.total} 보유']],
   ]) {
     for (const marker of markers) {
       if (!src.includes(marker)) {
@@ -5748,7 +5745,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
   }
-  console.log('cycle 207 gear sink guide checked (stamp/yen guides include gear)');
+  console.log('cycle 207 gear sink guide checked (yen guide includes fashion)');
 }
 
 // Cycle 208: gamepad support (standard mapping) must stay wired:
@@ -11783,6 +11780,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
   if (!keigo.includes('"answer":"さほうにのっとり"')) fatal.push('keigo.json: cycle 574 keigo-251 correct reading missing');
   console.log('cycle 574 quiz single-answer checked');
+}
+
+// Cycle 575: hero wardrobe owned-only, no paid fashion, 56 items.
+{
+  const gear = readFileSync(join(root, 'game/js/avatar-gear.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ids = [...gear.matchAll(/item\('(gear-[a-z-]+)'/g)].map((m) => m[1]);
+  if (ids.length !== 56) fatal.push(`avatar-gear.js: cycle 575 fashion count ${ids.length} != 56`);
+  for (const [name, src] of [['avatar-gear.js', gear], ['study-ui.js', ui], ['study-engine.js', engine]]) {
+    if (src.includes('premium')) fatal.push(`${name}: cycle 575 premium path remains`);
+  }
+  if (!ui.includes('it.slot === gearSlotFilter && gear.owned.includes(it.id)')) {
+    fatal.push('study-ui.js: cycle 575 wardrobe owned-only filter missing');
+  }
+  console.log('cycle 575 hero fashion yen-only checked');
 }
 
 if (warn.length) {

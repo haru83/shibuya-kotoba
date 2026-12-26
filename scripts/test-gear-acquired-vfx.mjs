@@ -42,7 +42,7 @@ const costume = engine.slice(engine.indexOf('function buyWardrobeItem'), engine.
 assert.ok(costume.indexOf('saveProfile();') < costume.indexOf('dispatchGearAcquired({'), 'costume dispatch after save');
 assert.ok(costume.includes("rarity: item.isRare ? 'epic' : 'common'"), 'rare costume maps to epic celebration');
 const avatar = engine.slice(engine.indexOf('function buyAvatarGear'), engine.indexOf('function toggleAvatarGear'));
-assert.ok(avatar.indexOf("it.acquire.type === 'premium'") < avatar.indexOf('dispatchGearAcquired({'), 'premium stays unbuyable before dispatch');
+assert.ok(!avatar.includes('premium'), 'no paid gear path (cycle 575)');
 assert.ok(avatar.indexOf('notifyAvatarGear();') < avatar.indexOf('dispatchGearAcquired({'), 'avatar dispatch after equip notify');
 assert.equal((study.match(/cycle 426: success celebration queues for dialog close/g) || []).length, 2, 'both shop handlers skip double blip');
 assert.ok(en.includes('"새 장비 획득!": "New gear acquired!"'), 'en gear label');

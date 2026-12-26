@@ -1,8 +1,7 @@
 // Cycle 190: protagonist avatar gear (Diablo-style per-slot equip).
-// Item definitions are data-only so a future paid shop can sell the
-// same ids: acquire.type 'premium' + price {krw, productId} is the
-// reserved paid slot (no payment integration yet; premium items are
-// shown as 준비 중 and cannot be bought with in-game currency).
+// Cycle 575: no paid items — every non-starter item is bought with
+// in-game yen at a clothing/weapon shop; the wardrobe lists owned
+// items only.
 // Pure logic (sanitize/buy/equip/encode) is Node-testable; the 3D
 // builder attaches simple toon meshes to buildProtagonist3D parts.
 (function (root, factory) {
@@ -29,13 +28,11 @@
     legendary: { label: '전설', color: '#f59e0b' }
   };
 
-  // acquire: starter | yen | stamp | level(레벨 도달 시 ¥ 구매 해금)
-  //          | premium(유료 준비 중, price.krw/productId 자리)
-  function item(id, name, icon, slot, rarity, acquire, look, price) {
+  // acquire: starter | yen (level = ¥ 구매 해금 레벨)
+  function item(id, name, icon, slot, rarity, acquire, look) {
     return {
       id: id, name: name, icon: icon, slot: slot, rarity: rarity,
-      acquire: acquire, look: look,
-      price: price || { krw: null, productId: null }
+      acquire: acquire, look: look
     };
   }
   var ITEMS = [
@@ -45,70 +42,120 @@
     item('gear-head-beanie', '벚꽃 비니', '🌸', 'head', 'rare',
       { type: 'yen', yen: 8000, level: 2 }, { kind: 'beanie', color: 0xf9a8d4, accent: 0xffffff }),
     item('gear-head-horns', '오니 뿔', '👹', 'head', 'epic',
-      { type: 'stamp', stamps: 18, level: 4 }, { kind: 'horns', color: 0xdc2626, accent: 0x7f1d1d }),
+      { type: 'yen', yen: 28000, level: 4 }, { kind: 'horns', color: 0xdc2626, accent: 0x7f1d1d }),
     item('gear-head-crown', '코토바 왕관', '👑', 'head', 'legendary',
-      { type: 'premium' }, { kind: 'crown', color: 0xfbbf24, accent: 0xef4444 },
-      { krw: 4900, productId: 'avatar_head_crown' }),
+      { type: 'yen', yen: 65000, level: 7 }, { kind: 'crown', color: 0xfbbf24, accent: 0xef4444 }),
     // face
     item('gear-face-glasses', '동그란 안경', '👓', 'face', 'common',
       { type: 'starter' }, { kind: 'glasses', color: 0x334155, accent: 0xbae6fd }),
     item('gear-face-shades', '네온 선글라스', '🕶️', 'face', 'rare',
       { type: 'yen', yen: 9000, level: 2 }, { kind: 'shades', color: 0x111827, accent: 0x22d3ee }),
     item('gear-face-mask', '여우 가면', '🦊', 'face', 'epic',
-      { type: 'stamp', stamps: 20, level: 4 }, { kind: 'mask', color: 0xffffff, accent: 0xdc2626 }),
+      { type: 'yen', yen: 30000, level: 4 }, { kind: 'mask', color: 0xffffff, accent: 0xdc2626 }),
     item('gear-face-star', '별빛 아이마스크', '⭐', 'face', 'legendary',
-      { type: 'premium' }, { kind: 'starmask', color: 0xfde68a, accent: 0xf59e0b },
-      { krw: 3900, productId: 'avatar_face_star' }),
+      { type: 'yen', yen: 58000, level: 7 }, { kind: 'starmask', color: 0xfde68a, accent: 0xf59e0b }),
     // top
     item('gear-top-hoodie', '민트 후디', '🧥', 'top', 'common',
       { type: 'starter' }, { kind: 'recolor', color: 0x34d399, accent: 0xffffff }),
     item('gear-top-varsity', '야구 점퍼', '⚾', 'top', 'rare',
       { type: 'yen', yen: 12000, level: 3 }, { kind: 'recolor', color: 0x2563eb, accent: 0xffffff }),
     item('gear-top-happi', '축제 하피', '🏮', 'top', 'epic',
-      { type: 'stamp', stamps: 22, level: 5 }, { kind: 'recolor', color: 0xdc2626, accent: 0xfbbf24 }),
+      { type: 'yen', yen: 34000, level: 5 }, { kind: 'recolor', color: 0xdc2626, accent: 0xfbbf24 }),
     item('gear-top-galaxy', '은하 코트', '🌌', 'top', 'legendary',
-      { type: 'premium' }, { kind: 'recolor', color: 0x312e81, accent: 0xa5b4fc },
-      { krw: 6900, productId: 'avatar_top_galaxy' }),
+      { type: 'yen', yen: 82000, level: 8 }, { kind: 'recolor', color: 0x312e81, accent: 0xa5b4fc }),
     // bottom
     item('gear-bottom-jeans', '연청바지', '👖', 'bottom', 'common',
       { type: 'starter' }, { kind: 'recolor', color: 0x60a5fa, accent: 0xffffff }),
     item('gear-bottom-cargo', '카고 바지', '🩳', 'bottom', 'rare',
       { type: 'yen', yen: 7000, level: 2 }, { kind: 'recolor', color: 0x65a30d, accent: 0x365314 }),
     item('gear-bottom-hakama', '검도 하카마', '🥋', 'bottom', 'epic',
-      { type: 'stamp', stamps: 20, level: 5 }, { kind: 'skirt', color: 0x1e3a5f, accent: 0xe9b44c }),
+      { type: 'yen', yen: 32000, level: 5 }, { kind: 'skirt', color: 0x1e3a5f, accent: 0xe9b44c }),
     item('gear-bottom-rainbow', '무지개 바지', '🌈', 'bottom', 'legendary',
-      { type: 'premium' }, { kind: 'recolor', color: 0xec4899, accent: 0xfacc15 },
-      { krw: 3900, productId: 'avatar_bottom_rainbow' }),
+      { type: 'yen', yen: 60000, level: 7 }, { kind: 'recolor', color: 0xec4899, accent: 0xfacc15 }),
     // shoes
     item('gear-shoes-sneakers', '빨간 스니커즈', '👟', 'shoes', 'common',
       { type: 'starter' }, { kind: 'recolor', color: 0xef4444, accent: 0xffffff }),
     item('gear-shoes-boots', '탐험 부츠', '🥾', 'shoes', 'rare',
       { type: 'yen', yen: 6000, level: 2 }, { kind: 'recolor', color: 0x92400e, accent: 0xfde68a }),
     item('gear-shoes-wing', '날개 신발', '🪽', 'shoes', 'epic',
-      { type: 'stamp', stamps: 16, level: 4 }, { kind: 'wingshoes', color: 0xffffff, accent: 0x38bdf8 }),
+      { type: 'yen', yen: 26000, level: 4 }, { kind: 'wingshoes', color: 0xffffff, accent: 0x38bdf8 }),
     item('gear-shoes-gold', '황금 운동화', '✨', 'shoes', 'legendary',
-      { type: 'premium' }, { kind: 'recolor', color: 0xf59e0b, accent: 0xfff7ed },
-      { krw: 4900, productId: 'avatar_shoes_gold' }),
+      { type: 'yen', yen: 62000, level: 7 }, { kind: 'recolor', color: 0xf59e0b, accent: 0xfff7ed }),
     // back
     item('gear-back-pack', '탐험 배낭', '🎒', 'back', 'common',
       { type: 'starter' }, { kind: 'backpack', color: 0xf97316, accent: 0x7c2d12 }),
     item('gear-back-cape', '영웅 망토', '🦸', 'back', 'rare',
       { type: 'yen', yen: 15000, level: 3 }, { kind: 'cape', color: 0xdc2626, accent: 0xfbbf24 }),
     item('gear-back-wings', '천사 날개', '🪽', 'back', 'epic',
-      { type: 'stamp', stamps: 26, level: 6 }, { kind: 'wings', color: 0xffffff, accent: 0xfde68a }),
+      { type: 'yen', yen: 42000, level: 6 }, { kind: 'wings', color: 0xffffff, accent: 0xfde68a }),
     item('gear-back-jet', '제트팩', '🚀', 'back', 'legendary',
-      { type: 'premium' }, { kind: 'jetpack', color: 0x94a3b8, accent: 0x38bdf8 },
-      { krw: 7900, productId: 'avatar_back_jetpack' }),
+      { type: 'yen', yen: 90000, level: 8 }, { kind: 'jetpack', color: 0x94a3b8, accent: 0x38bdf8 }),
     // weapon skin
     item('gear-weapon-charm', '벚꽃 참', '🌸', 'weapon', 'common',
       { type: 'starter' }, { kind: 'charm', color: 0xf9a8d4, accent: 0xffffff }),
     item('gear-weapon-flame', '불꽃 검기', '🔥', 'weapon', 'rare',
       { type: 'yen', yen: 14000, level: 3 }, { kind: 'blade', color: 0xf97316, accent: 0xfde68a }),
     item('gear-weapon-thunder', '번개 검기', '⚡', 'weapon', 'epic',
-      { type: 'stamp', stamps: 24, level: 6 }, { kind: 'blade', color: 0xfacc15, accent: 0xffffff }),
+      { type: 'yen', yen: 40000, level: 6 }, { kind: 'blade', color: 0xfacc15, accent: 0xffffff }),
     item('gear-weapon-rainbow', '무지개 광검', '🌈', 'weapon', 'legendary',
-      { type: 'premium' }, { kind: 'blade', color: 0x9333ea, accent: 0x22d3ee },
-      { krw: 5900, productId: 'avatar_weapon_rainbow' })
+      { type: 'yen', yen: 78000, level: 8 }, { kind: 'blade', color: 0x9333ea, accent: 0x22d3ee }),
+    // Cycle 575 fashion expansion: four more per slot (28), all ¥.
+    item('gear-head-straw', '여름 밀짚모자', '👒', 'head', 'common',
+      { type: 'yen', yen: 3500, level: 1 }, { kind: 'cap', color: 0xfde68a, accent: 0x38bdf8 }),
+    item('gear-head-cat', '검은 고양이 비니', '🐈‍⬛', 'head', 'rare',
+      { type: 'yen', yen: 11000, level: 3 }, { kind: 'beanie', color: 0x1f2937, accent: 0xf472b6 }),
+    item('gear-head-sakura-crown', '벚꽃 화관', '🌸', 'head', 'epic',
+      { type: 'yen', yen: 30000, level: 5 }, { kind: 'crown', color: 0xf9a8d4, accent: 0xffffff }),
+    item('gear-head-dragon-horns', '청룡 뿔', '🐉', 'head', 'legendary',
+      { type: 'yen', yen: 72000, level: 8 }, { kind: 'horns', color: 0x0ea5e9, accent: 0x164e63 }),
+    item('gear-face-heart', '하트 선글라스', '💗', 'face', 'common',
+      { type: 'yen', yen: 4000, level: 1 }, { kind: 'shades', color: 0xec4899, accent: 0xfbcfe8 }),
+    item('gear-face-monocle', '탐정 외눈안경', '🧐', 'face', 'rare',
+      { type: 'yen', yen: 10000, level: 3 }, { kind: 'glasses', color: 0xb45309, accent: 0xfde68a }),
+    item('gear-face-tanuki', '너구리 가면', '🦝', 'face', 'epic',
+      { type: 'yen', yen: 29000, level: 5 }, { kind: 'mask', color: 0xd6b48c, accent: 0x374151 }),
+    item('gear-face-moon', '달빛 아이마스크', '🌙', 'face', 'legendary',
+      { type: 'yen', yen: 66000, level: 8 }, { kind: 'starmask', color: 0xc7d2fe, accent: 0x6366f1 }),
+    item('gear-top-stripe', '마린 스트라이프 티', '⚓', 'top', 'common',
+      { type: 'yen', yen: 4500, level: 1 }, { kind: 'recolor', color: 0xffffff, accent: 0x2563eb }),
+    item('gear-top-denim', '데님 재킷', '🧥', 'top', 'rare',
+      { type: 'yen', yen: 14000, level: 3 }, { kind: 'recolor', color: 0x1d4ed8, accent: 0x93c5fd }),
+    item('gear-top-kimono', '벚꽃 기모노풍 상의', '👘', 'top', 'epic',
+      { type: 'yen', yen: 36000, level: 5 }, { kind: 'recolor', color: 0xf472b6, accent: 0x7f1d1d }),
+    item('gear-top-aurora', '오로라 코트', '🌌', 'top', 'legendary',
+      { type: 'yen', yen: 88000, level: 8 }, { kind: 'recolor', color: 0x134e4a, accent: 0x5eead4 }),
+    item('gear-bottom-shorts', '여름 반바지', '🩳', 'bottom', 'common',
+      { type: 'yen', yen: 3200, level: 1 }, { kind: 'recolor', color: 0x38bdf8, accent: 0xffffff }),
+    item('gear-bottom-plaid', '체크 스커트', '🎀', 'bottom', 'rare',
+      { type: 'yen', yen: 12000, level: 3 }, { kind: 'skirt', color: 0xdc2626, accent: 0x111827 }),
+    item('gear-bottom-white', '새하얀 와이드 팬츠', '🤍', 'bottom', 'epic',
+      { type: 'yen', yen: 31000, level: 5 }, { kind: 'recolor', color: 0xf8fafc, accent: 0xcbd5e1 }),
+    item('gear-bottom-star', '별자리 바지', '✨', 'bottom', 'legendary',
+      { type: 'yen', yen: 68000, level: 8 }, { kind: 'recolor', color: 0x1e1b4b, accent: 0xfacc15 }),
+    item('gear-shoes-canvas', '민트 캔버스화', '👟', 'shoes', 'common',
+      { type: 'yen', yen: 3000, level: 1 }, { kind: 'recolor', color: 0x6ee7b7, accent: 0xffffff }),
+    item('gear-shoes-rain', '노란 레인부츠', '🌧️', 'shoes', 'rare',
+      { type: 'yen', yen: 9500, level: 3 }, { kind: 'recolor', color: 0xfacc15, accent: 0x854d0e }),
+    item('gear-shoes-geta', '축제 게타풍 신발', '🏮', 'shoes', 'epic',
+      { type: 'yen', yen: 27000, level: 5 }, { kind: 'wingshoes', color: 0xb45309, accent: 0xdc2626 }),
+    item('gear-shoes-crystal', '수정 유리구두', '💎', 'shoes', 'legendary',
+      { type: 'yen', yen: 70000, level: 8 }, { kind: 'wingshoes', color: 0xa5f3fc, accent: 0xffffff }),
+    item('gear-back-tote', '시부야 토트백', '🛍️', 'back', 'common',
+      { type: 'yen', yen: 3800, level: 1 }, { kind: 'backpack', color: 0xfda4af, accent: 0xbe123c }),
+    item('gear-back-guitar', '여행 기타 케이스', '🎸', 'back', 'rare',
+      { type: 'yen', yen: 16000, level: 3 }, { kind: 'backpack', color: 0x78350f, accent: 0xf59e0b }),
+    item('gear-back-butterfly', '나비 날개', '🦋', 'back', 'epic',
+      { type: 'yen', yen: 44000, level: 6 }, { kind: 'wings', color: 0xc084fc, accent: 0xf472b6 }),
+    item('gear-back-rocket', '무지개 로켓팩', '🚀', 'back', 'legendary',
+      { type: 'yen', yen: 95000, level: 8 }, { kind: 'jetpack', color: 0x7c3aed, accent: 0xf472b6 }),
+    item('gear-weapon-star', '별 참', '⭐', 'weapon', 'common',
+      { type: 'yen', yen: 4200, level: 1 }, { kind: 'charm', color: 0xfacc15, accent: 0xffffff }),
+    item('gear-weapon-ice', '얼음 검기', '❄️', 'weapon', 'rare',
+      { type: 'yen', yen: 15000, level: 3 }, { kind: 'blade', color: 0x7dd3fc, accent: 0xffffff }),
+    item('gear-weapon-sakura', '벚꽃 검기', '🌸', 'weapon', 'epic',
+      { type: 'yen', yen: 42000, level: 6 }, { kind: 'blade', color: 0xf472b6, accent: 0xfbcfe8 }),
+    item('gear-weapon-aurora', '오로라 광검', '🌈', 'weapon', 'legendary',
+      { type: 'yen', yen: 85000, level: 8 }, { kind: 'blade', color: 0x10b981, accent: 0x818cf8 })
   ];
   var BY_ID = {};
   ITEMS.forEach(function (it) { BY_ID[it.id] = it; });
@@ -148,17 +195,13 @@
     return profile.avatarGear;
   }
 
-  // Buy with in-game currency and auto-equip. Premium items are not
-  // sellable yet (paid shop is a later stage).
+  // Buy with in-game yen and auto-equip (cycle 575: no paid items).
   function buyGear(profile, itemId) {
     var it = byId(itemId);
     if (!it) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
     var gear = ensureGear(profile);
     if (gear.owned.indexOf(itemId) !== -1) {
       return { ok: false, msg: '이미 보유 중인 아이템입니다.' };
-    }
-    if (it.acquire.type === 'premium') {
-      return { ok: false, msg: '유료 아이템은 준비 중이에요.' };
     }
     if (typeof window !== 'undefined' && window.KotobaStudy &&
         typeof window.KotobaStudy.requireShopCategory === 'function') {
@@ -175,11 +218,6 @@
         return { ok: false, msg: '¥' + it.acquire.yen.toLocaleString() + '이 필요합니다.' };
       }
       profile.yen -= it.acquire.yen;
-    } else if (it.acquire.type === 'stamp') {
-      if ((profile.stamps || 0) < it.acquire.stamps) {
-        return { ok: false, msg: '스탬프 ' + it.acquire.stamps + '개가 필요합니다.' };
-      }
-      profile.stamps -= it.acquire.stamps;
     } else {
       return { ok: false, msg: '구매할 수 없는 아이템입니다.' };
     }
@@ -218,11 +256,9 @@
     return equipped;
   }
 
-  // Cycle 207: currency-sink summary for the stamp/yen guides.
-  // Epic gear is the biggest stamp sink (146 total) and rare gear
-  // a ¥71,000 sink, but the economy guides (cycles 147/148, before
-  // gear existed) never mentioned them, so saving decisions were
-  // made blind. Pure: owned ids + acquire type + level + balance.
+  // Cycle 207/575: yen-sink summary for the economy guide. All
+  // non-starter fashion is yen-priced now, so the stamp guide gets
+  // null. Pure: owned ids + acquire type + level + balance.
   function gearSinkSummary(ownedIds, type, level, balance) {
     var owned = {};
     (Array.isArray(ownedIds) ? ownedIds : []).forEach(function (id) {
@@ -230,11 +266,12 @@
     });
     var lv = Math.max(1, Math.floor(Number(level) || 1));
     var bal = Math.max(0, Math.floor(Number(balance) || 0));
-    var pool = (type === 'stamp' || type === 'yen')
-      ? ITEMS.filter(function (it) { return it.acquire.type === type; }) : [];
+    var pool = type === 'yen'
+      ? ITEMS.filter(function (it) { return it.acquire.type === 'yen'; }) : [];
+    if (!pool.length) return null;
     var unowned = pool.filter(function (it) { return !owned[it.id]; });
     function costOf(it) {
-      return type === 'stamp' ? (it.acquire.stamps || 0) : (it.acquire.yen || 0);
+      return it.acquire.yen || 0;
     }
     var unownedCost = unowned.reduce(function (a, it) { return a + costOf(it); }, 0);
     var sorted = unowned.slice().sort(function (a, b) {

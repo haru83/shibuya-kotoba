@@ -3529,11 +3529,9 @@
     };
   }
 
-  // Cycle 207: avatar-gear currency sink for the stamp/yen
-  // guides. Epic gear (stamps) and rare gear (yen) arrived in
-  // cycle 190, after these guides, and are the largest sinks of
-  // both currencies; without them the guides understated what
-  // saving is for. Read-only; null when gear data is absent.
+  // Cycle 207/575: avatar-fashion yen sink for the economy guide.
+  // All non-starter fashion is yen-priced; the stamp guide gets
+  // null. Read-only; null when gear data is absent.
   function gearSink(type, balance) {
     const gear = (typeof window !== 'undefined') ? window.KotobaAvatarGear : null;
     if (!gear || typeof gear.gearSinkSummary !== 'function') return null;
@@ -3573,10 +3571,10 @@
           : '¥로도 구매 가능해요 (스탬프 1개 = ¥1,000)',
         amount: cheapest ? `${cheapest.stampCost}~` : '완성' },
       ...(gearSink('stamp', stamps) ? [(() => { const gs = gearSink('stamp', stamps); return {
-        kind: 'gear', label: '영웅 장비 (아바타 꾸미기)',
+        kind: 'gear', label: '주인공 패션',
         note: gs.unowned
-          ? `미보유 ${gs.unowned}개 전부 ${gs.unownedCost}개 · 가장 싼 미보유 ${gs.cheapest.name} ${gs.cheapest.cost}개 (Lv.${gs.cheapest.level}부터${gs.cheapestBuyable ? ' · 지금 구매 가능' : gs.cheapest.locked ? ' · 레벨 부족' : ` · ${gs.cheapest.short}개 부족`}) · 옷장 탭 장비 화면에서 구매`
-          : '전부 보유했어요 · 옷장 탭 장비 화면에서 착용',
+          ? `미보유 ${gs.unowned}개 전부 ${gs.unownedCost}개 · 가장 싼 미보유 ${gs.cheapest.name} ${gs.cheapest.cost}개 (Lv.${gs.cheapest.level}부터${gs.cheapestBuyable ? ' · 지금 구매 가능' : gs.cheapest.locked ? ' · 레벨 부족' : ` · ${gs.cheapest.short}개 부족`}) · 옷가게·무기 가게에서 구매`
+          : '전부 보유했어요 · 착장 화면에서 착용',
         amount: gs.cheapest ? `${gs.cheapest.cost}~` : '완성',
       }; })()] : []),
       { kind: 'freeze', label: '스트릭 보호권', note: `하루 쉬어도 연속 학습 기록 유지 · 지금 ${Math.max(0, Math.floor(Number(profile.streakFreezes) || 0))}개 보유`, amount: `${STREAK_FREEZE_COST}` },
@@ -3638,10 +3636,10 @@
           : '스탬프로도 구매 가능해요',
         amount: cheapest ? `¥${(Number(cheapest.yenCost) || 0).toLocaleString()}~` : '완성' },
       ...(gearSink('yen', yen) ? [(() => { const gs = gearSink('yen', yen); return {
-        kind: 'gear', label: '희귀 장비 (아바타 꾸미기)',
+        kind: 'gear', label: '주인공 패션',
         note: gs.unowned
-          ? `미보유 ${gs.unowned}개 전부 ¥${gs.unownedCost.toLocaleString()} · 가장 싼 미보유 ${gs.cheapest.name} ¥${gs.cheapest.cost.toLocaleString()} (Lv.${gs.cheapest.level}부터${gs.cheapestBuyable ? ' · 지금 구매 가능' : gs.cheapest.locked ? ' · 레벨 부족' : ` · ¥${gs.cheapest.short.toLocaleString()} 부족`}) · 옷장 탭 장비 화면에서 구매`
-          : '전부 보유했어요 · 옷장 탭 장비 화면에서 착용',
+          ? `미보유 ${gs.unowned}개 전부 ¥${gs.unownedCost.toLocaleString()} · 가장 싼 미보유 ${gs.cheapest.name} ¥${gs.cheapest.cost.toLocaleString()} (Lv.${gs.cheapest.level}부터${gs.cheapestBuyable ? ' · 지금 구매 가능' : gs.cheapest.locked ? ' · 레벨 부족' : ` · ¥${gs.cheapest.short.toLocaleString()} 부족`}) · 옷가게·무기 가게에서 구매`
+          : '전부 보유했어요 · 착장 화면에서 착용',
         amount: gs.cheapest ? `¥${gs.cheapest.cost.toLocaleString()}~` : '완성',
       }; })()] : []),
       { kind: 'shop', label: '약국 포션 · 라멘 · 자판기', note: '라멘 버프 식사 ¥2,500 · 자판기는 약국 정가의 약 40%로 그 자리에서 마셔요', amount: '¥2,500' },
@@ -9061,7 +9059,7 @@
   // Cycle 426: a first-time avatar-gear / pet-costume purchase is a
   // collection milestone, not a routine consumable buy. Dispatch
   // only after ownership is saved; equip toggles stay quiet and
-  // premium gear remains unbuyable (no sale path is added here).
+  // all fashion is yen-priced (cycle 575, no paid items).
   function dispatchGearAcquired(detail) {
     try {
       window.dispatchEvent(new CustomEvent('kotoba:gear-acquired', { detail }));
@@ -9132,9 +9130,6 @@
   function buyAvatarGear(itemId) {
     if (!window.KotobaAvatarGear) return { ok: false, msg: '장비 데이터를 불러오지 못했습니다.' };
     const it = window.KotobaAvatarGear.byId ? window.KotobaAvatarGear.byId(itemId) : null;
-    if (it && it.acquire && it.acquire.type === 'premium') {
-      return { ok: false, msg: '유료 아이템은 준비 중이에요.' };
-    }
     const gate = requireShopCategory(getGearShopCategory(it || itemId));
     if (!gate.ok) return gate;
     const res = window.KotobaAvatarGear.buyGear(profile, itemId);
@@ -9146,8 +9141,8 @@
       dispatchGearAcquired({
         kind: 'avatar', itemId, name: bought.name || '',
         rarity: bought.rarity || 'common',
-        currency: acquire.type === 'stamp' ? 'stamp' : 'yen',
-        cost: acquire.type === 'stamp' ? acquire.stamps : acquire.yen
+        currency: 'yen',
+        cost: acquire.yen
       });
     }
     return res;

@@ -29,7 +29,7 @@ for (const kind of kinds) {
 assert.ok(artFn.includes("slot === 'bottom'") && artFn.includes("slot === 'shoes'"),
   'recolor gear drawn per slot shape');
 const gearIds = [...gear.matchAll(/item\('(gear-[a-z-]+)'/g)].map((m) => m[1]);
-assert.equal(gearIds.length, 28, `28 gear items (got ${gearIds.length})`);
+assert.equal(gearIds.length, 56, `56 gear items (got ${gearIds.length})`);
 
 // Slot grid + detail replace text cards for both wardrobe and gear.
 for (const token of ['data-costume-item', 'costumeSelectedId', 'costume-slot',

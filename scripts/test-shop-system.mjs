@@ -150,9 +150,9 @@ assert.equal(Study.getActiveShopSession(), null, 'No active shop session in menu
   assert.equal(Study.buyWardrobeItem(buyableCostume.id, 'yen').ok, true, 'Clothing shop allows wardrobe purchase');
   assert.equal(Study.buyAvatarGear('gear-head-beanie').ok, true, 'Clothing shop allows avatar clothing gear');
 
-  // Premium gear stays coming-soon / blocked even in clothing shop
-  const prem = Study.buyAvatarGear('gear-head-crown');
-  assert.equal(prem.ok, false, 'Premium gear must remain unbuyable in clothing shop');
+  // Cycle 575: former premium legendary is yen-buyable in clothing shop
+  const crown = Study.buyAvatarGear('gear-head-crown');
+  assert.equal(crown.ok, true, 'Former premium gear is yen-buyable in clothing shop');
 
   // Cross-category mismatches MUST be blocked in clothing shop
   assert.equal(Study.buyAvatarGear('gear-weapon-flame').reason, 'shop_required', 'Weapon skin blocked in clothing shop');
@@ -184,8 +184,8 @@ assert.equal(Study.getActiveShopSession(), null, 'No active shop session in menu
   const skinOk = Study.buyAvatarGear('gear-weapon-flame');
   assert.equal(skinOk.ok, true, 'Weapon shop allows weapon skin purchase');
 
-  // Premium weapon skin still blocked
-  assert.equal(Study.buyAvatarGear('gear-weapon-rainbow').ok, false, 'Premium weapon skin stays unbuyable');
+  // Cycle 575: former premium weapon skin is yen-buyable
+  assert.equal(Study.buyAvatarGear('gear-weapon-rainbow').ok, true, 'Former premium weapon skin is yen-buyable');
 
   // Cross-category mismatches blocked
   assert.equal(Study.buyAvatarGear('gear-face-shades').reason, 'shop_required', 'Clothing gear blocked in weapon shop');
