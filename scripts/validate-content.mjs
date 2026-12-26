@@ -13875,6 +13875,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 709 indoor NPC overlap checked');
 }
 
+// Cycle 710: BFS reachability audit -- QFRONT stamp was 10.61m inside
+// a building block (rally uncompletable), flower-shop NPC spawned in
+// a walled gap, postbox scattered into the sealed east pocket. Full
+// BFS audit lives in test-city-reachability.
+{
+  const rpg = readFileSync(join(root, 'game', 'js', 'rpg-data.js'), 'utf8');
+  if (!rpg.includes("{ id: 'lm_qfront', zone: 'city', x: -12, z: -33,"))
+    fatal.push('rpg-data.js: cycle 710 lm_qfront not on reachable sidewalk');
+  const flower = npcs.find((n) => n.id === 'npc_keigo_flower-shop');
+  if (!flower || flower.x !== -78.5 || flower.z !== 45.5)
+    fatal.push('shibuya_npcs.json: cycle 710 flower-shop NPC not relocated');
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  if (!props.includes('if (x >= 128.5 && z >= 73.5 && z <= 99.5) return false;'))
+    fatal.push('shibuya-props.js: cycle 710 sealed-pocket prop exclusion missing');
+  console.log('cycle 710 city reachability checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

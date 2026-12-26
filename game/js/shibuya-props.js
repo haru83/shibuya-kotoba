@@ -1760,6 +1760,11 @@
 
     function canPlace(x, z, minClear, roadPad, clearMargin) {
       if (Math.abs(x) > 166 || Math.abs(z) > 166) return false;
+      // Cycle 710: the east block (x>=128.5, z 73.5..99.5) is a sealed
+      // pocket -- walkable inside but walled off from spawn, so an
+      // interactable postbox placed there could never be reached.
+      // Keep street props out of it (BFS audit in test-city-reachability).
+      if (x >= 128.5 && z >= 73.5 && z <= 99.5) return false;
       // Building-scope clearance: prop colliders are handled by the
       // occupied-spacing check below (checking them here would also make
       // every placed prop block its neighbours twice).
