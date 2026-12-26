@@ -13820,6 +13820,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 706 bag quest-reserve use checked');
 }
 
+// Cycle 707: an already-complete shop menu must claim its one-time
+// reward when the board opens (vending parity, cycle 479), not only
+// when a collected row happens to be tapped.
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function maybeClaimMenuCompletion() {',
+    'if (maybeClaimMenuCompletion()) render(); // cycle 707',
+    'if (!maybeClaimMenuCompletion() && added) {'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 707 guard missing: ${token}`);
+  const calls = study.split('maybeClaimMenuCompletion()').length - 1;
+  if (calls !== 3) fatal.push(`study-ui.js: cycle 707 claim calls ${calls} !== 3`);
+  console.log('cycle 707 menu completion claim on open checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -7611,6 +7611,24 @@
         seenItemWords.add(key);
         return true;
       });
+    // Cycle 707: claim on open like the vending set (cycle 479).
+    // A menu finished elsewhere (words collected in other shops /
+    // codex, a shared village category completed at another shop,
+    // or a save from before the reward existed) showed 12/12 with
+    // the map guide saying "보상 수령 가능" but paid nothing until
+    // the player happened to tap an already-collected word row.
+    // The engine claim is idempotent, so checking on open and on
+    // every item tap can never double-pay.
+    function maybeClaimMenuCompletion() {
+      if (!items.length || !Study.claimMenuCompletion) return false;
+      const doneNow = items.filter((x) => Study.codexState(x) === 'collected').length;
+      if (doneNow !== items.length) return false;
+      if (!Study.claimMenuCompletion(shop.id, sharedMenuCategoryFor(shop.id))) return false;
+      Sound.levelUp();
+      toast(`${shop.nameKo} 메뉴 완성! +¥500 · XP +10`);
+      if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+      return true;
+    }
     function render() {
       const done = items.filter((it) => Study.codexState(it) === 'collected').length;
       const topics = [];
@@ -7663,10 +7681,7 @@
           if (added) Sound.reward(); else Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(it.word, it.reading), null, 2);
           const doneNow = items.filter((x) => Study.codexState(x) === 'collected').length;
-          if (doneNow === items.length && Study.claimMenuCompletion && Study.claimMenuCompletion(shop.id, sharedMenuCategoryFor(shop.id))) {
-            Sound.levelUp();
-            toast(`${shop.nameKo} 메뉴 완성! +¥500 · XP +10`);
-          } else if (added) {
+          if (!maybeClaimMenuCompletion() && added) {
             toast(`새 단어 등록! ${it.word}(${it.reading}) = ${it.meaning} · 메뉴 ${doneNow}/${items.length}`);
           }
           if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
@@ -7676,6 +7691,7 @@
     }
     render();
     if (!rpgDialog.open) rpgDialog.showModal();
+    if (maybeClaimMenuCompletion()) render(); // cycle 707
   }
 
   function openShopDisplayModal(shop, opts) {
