@@ -9813,6 +9813,22 @@
   }
   /*ZONE-INTENT-CORE-END*/
   let zoneIntentSeq = 0;
+  // Cycle 734: delivery-quiz auto-talk timers (250ms + 200ms) and
+  // the plain map-entry auto-talk 200ms timer fired without
+  // revalidating anything after the quiz timer's check. Leaving
+  // the shop or opening the bag/phone in that window teleported
+  // the player in the wrong coordinate system and opened a remote
+  // dialogue with the interior NPC. Every enterShop supersedes
+  // the previous entry's closures (duplicate quiz/auto-talk from
+  // leave-and-reenter), and each timer revalidates at fire time.
+  /*AUTO-TALK-CORE-START*/
+  function autoTalkDecision(now) {
+    return !now.dead && now.mode === 'interior'
+      && now.shopId === now.expectedShopId
+      && now.seq === now.expectedSeq && !now.modalOpen;
+  }
+  /*AUTO-TALK-CORE-END*/
+  let shopEntrySeq = 0;
   function zoneIntentStale(intent, id) {
     const decision = zoneIntentDecision(intent, {
       dead: state.dead, mode: state.mode,
@@ -10281,6 +10297,7 @@
 
   function enterShop(shop, autoTalkNpc) {
     if (!shop) return;
+    const entrySeq = ++shopEntrySeq; // cycle 734: supersede stale closures
     // Cycle 18: owner greeting swaps with time of day / weather.
     const buildGreet = () => (currentWeather === 'rain'
       ? 'いらっしゃいませ。雨の中、ありがとうございます！ (비 오는데 와주셔서 감사해요)'
@@ -10318,6 +10335,16 @@
       onAfterEnter: (res) => {
         const built = res && res.built;
         let deferAutoTalk = false;
+        // Cycle 734: fire-time revalidation for auto-talk timers.
+        const autoTalkStillValid = () => autoTalkDecision({
+          dead: state.dead, mode: state.mode,
+          shopId: state.activeShop && state.activeShop.id,
+          expectedShopId: shop.id,
+          seq: shopEntrySeq, expectedSeq: entrySeq,
+          modalOpen: !!document.querySelector(
+            'dialog[open], .overlay-modal:not(.hidden),'
+            + ' .phone-overlay:not(.hidden), .dialogue-overlay:not(.hidden)')
+        });
         // RPG Quest Hooks: Find-NPC clue visits, Deliveries, and Shop RPG Services!
         if (window.KotobaRpg) {
           const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
@@ -10337,11 +10364,10 @@
             // fires, and wait out any dialog the player opened in
             // the meantime instead of overwriting it.
             const startAutoTalk = () => {
-              if (state.mode === 'interior' && state.activeShop && state.activeShop.id === shop.id) {
-                setTimeout(maybeAutoTalk, 250);
-              }
+              if (autoTalkStillValid()) setTimeout(maybeAutoTalk, 250);
             };
             const openDeliveryQuiz = (attempt) => {
+              if (entrySeq !== shopEntrySeq) return; // cycle 734
               if (state.mode !== 'interior' || !state.activeShop || state.activeShop.id !== shop.id) return;
               const still = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
               if (!still || still.id !== pendingDel.id) { startAutoTalk(); return; }
@@ -10414,6 +10440,7 @@
         }
 
         const maybeAutoTalk = () => {
+        if (!autoTalkStillValid()) return; // cycle 734
         if (autoTalkNpc && built && Array.isArray(built.npcs)) {
           const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
           if (target) {
@@ -10432,7 +10459,7 @@
             state.player.yaw = Math.atan2(target.x - state.player.x, target.z - state.player.z);
             hero.root.position.set(state.player.x, 0, state.player.z);
             hero.root.rotation.y = state.player.yaw;
-            setTimeout(() => interactWithNpc(target), 200);
+            setTimeout(() => { if (autoTalkStillValid()) interactWithNpc(target); }, 200);
           }
         }
         };

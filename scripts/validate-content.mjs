@@ -14380,6 +14380,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 733 zone entry lazy intent guard checked');
 }
 
+// Cycle 734: auto-talk timers must revalidate at fire time and
+// each enterShop must supersede the previous entry's closures.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function autoTalkDecision(now)',
+    'const entrySeq = ++shopEntrySeq;',
+    'if (entrySeq !== shopEntrySeq) return; // cycle 734',
+    'if (autoTalkStillValid()) setTimeout(maybeAutoTalk, 250);',
+    'if (!autoTalkStillValid()) return; // cycle 734',
+    'setTimeout(() => { if (autoTalkStillValid()) interactWithNpc(target); }, 200);'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 734 guard missing: ${token}`);
+  }
+  if (game.includes('setTimeout(() => interactWithNpc(target), 200);'))
+    fatal.push('game.js: cycle 734 unguarded auto-talk interact timer remains');
+  console.log('cycle 734 auto-talk revalidation guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
